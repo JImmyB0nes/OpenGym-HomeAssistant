@@ -227,6 +227,30 @@
       },
       "recommendation": {
         "name": "Trainingsempfehlung"
+      },
+      "comparison": {
+        "name": "Vergleich"
+      },
+      "weekly_goal": {
+        "name": "Wochenziel"
+      },
+      "workout_duration": {
+        "name": "Trainingsdauer"
+      },
+      "member_last_workout": {
+        "name": "Letztes Training"
+      },
+      "member_idle_days": {
+        "name": "Tage ohne Training"
+      },
+      "member_week_streak": {
+        "name": "Wochenserie"
+      },
+      "member_week_workouts": {
+        "name": "Trainings diese Woche"
+      },
+      "member_weight": {
+        "name": "Körpergewicht"
       }
     },
     "binary_sensor": {
@@ -289,6 +313,12 @@
       },
       "nudge_pending": {
         "name": "Trainingserinnerung fällig"
+      },
+      "training_now": {
+        "name": "Training läuft"
+      },
+      "member_inactive": {
+        "name": "Inaktiv"
       }
     },
     "calendar": {
@@ -315,6 +345,12 @@
     "number": {
       "rest_duration": {
         "name": "Pausentimer-Dauer"
+      },
+      "goal_weight_setting": {
+        "name": "Zielgewicht"
+      },
+      "weekly_goal_setting": {
+        "name": "Wochenziel Trainings"
       }
     },
     "select": {
@@ -364,6 +400,17 @@
               "answer": "Antwort",
               "debrief": "Auswertung",
               "failed": "Fehlgeschlagen"
+            }
+          }
+        }
+      },
+      "workout_session": {
+        "name": "Trainingseinheit",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "started": "Gestartet",
+              "ended": "Beendet"
             }
           }
         }
@@ -590,6 +637,24 @@
           "description": "openGym-Eintrag (nur bei mehreren Profilen)."
         }
       }
+    },
+    "get_weekly_report": {
+      "name": "Wochenrückblick",
+      "description": "Zahlen und ein fertiger Satz für eine Kalenderwoche: Trainings gegen den Plan, Volumen (gegen die Vorwoche), Rekorde, Serie, Gewicht.",
+      "fields": {
+        "week_offset": {
+          "name": "Woche",
+          "description": "0 = diese Woche, -1 = letzte Woche, …"
+        },
+        "lang": {
+          "name": "Sprache",
+          "description": "Sprache des Texts (de oder en). Standard: Sprache von Home Assistant."
+        },
+        "entry_id": {
+          "name": "Eintrag",
+          "description": "openGym-Eintrag (nur bei mehreren Profilen)."
+        }
+      }
     }
   },
   "device_automation": {
@@ -674,6 +739,12 @@
     },
     "no_webhook_connection": {
       "message": "Keine Webhook-Verbindung in openGym gefunden (Einstellungen -> Integrationen)."
+    },
+    "not_ready": {
+      "message": "openGym hat noch keine Daten. Bitte gleich noch einmal versuchen."
+    },
+    "goal_weight_range": {
+      "message": "Gib ein Zielgewicht von mindestens 20 ein, oder 0 für kein Ziel."
     }
   }
 }

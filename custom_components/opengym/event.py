@@ -16,7 +16,13 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import logic
-from .const import EVENT_COACH_ANSWER, EVENT_COACH_DEBRIEF, EVENT_TYPES
+from .const import (
+    EVENT_COACH_ANSWER,
+    EVENT_COACH_DEBRIEF,
+    EVENT_TYPES,
+    EVENT_WORKOUT_ENDED,
+    EVENT_WORKOUT_STARTED,
+)
 from .coordinator import OpenGymDataCoordinator
 from .device_info import open_gym_device_info, prune_entities, suggested_entity_id
 
@@ -43,6 +49,24 @@ async def async_setup_entry(
     elif coordinator.coach_enabled is False:
         prune_entities(hass, entry, "event", ("coach_event",))
     async_add_entities(entities)
+
+    if coordinator.is_admin is False and (
+        coordinator.watch_supported is False or (coordinator.watch_supported and not coordinator.watch_links)
+    ):
+        # no live presence and no watch: these come back by themselves once possible
+        prune_entities(hass, entry, "event", ("workout_session",))
+    session_added = False
+
+    @callback
+    def _add_session_event() -> None:
+        nonlocal session_added
+        if session_added or not coordinator.session_trackable:
+            return
+        session_added = True
+        async_add_entities([OpenGymSessionEvent(coordinator, entry)])
+
+    _add_session_event()
+    entry.async_on_unload(coordinator.async_add_listener(_add_session_event))
 
 
 class _OpenGymEvent(EventEntity):
@@ -115,4 +139,25 @@ class OpenGymCoachEvent(_OpenGymEvent):
         if data.get("status") == "failed":
             etype = "failed"
         self._trigger_event(etype, data)
+        self.async_write_ha_state()
+
+
+class OpenGymSessionEvent(_OpenGymEvent):
+    """A training session started or ended (live presence or the watch)."""
+
+    _attr_event_types = ["started", "ended"]
+    _attr_icon = "mdi:weight-lifter"
+
+    def __init__(self, coordinator, entry) -> None:
+        super().__init__(coordinator, entry, "workout_session")
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._listen(EVENT_WORKOUT_STARTED)
+        self._listen(EVENT_WORKOUT_ENDED)
+
+    @callback
+    def _on_event(self, bus_event: str, data: dict[str, Any]) -> None:
+        data.pop("entry_id", None)
+        self._trigger_event("started" if bus_event == EVENT_WORKOUT_STARTED else "ended", data)
         self.async_write_ha_state()

@@ -22,6 +22,8 @@
 <a href="#-installation--setup">Installation</a> ·
 <a href="#-dashboard-cards">Cards</a> ·
 <a href="#%EF%B8%8F-voice-control-assist">Voice</a> ·
+<a href="#goals">Goals</a> ·
+<a href="#ai-assistants">AI</a> ·
 <a href="#-long-term-statistics">Statistics</a> ·
 <a href="#-entities--services">Entities</a> ·
 <a href="#-troubleshooting">Troubleshooting</a> ·
@@ -31,7 +33,7 @@
 
 <table>
   <tr>
-    <td width="40%" align="center"><img src="https://raw.githubusercontent.com/JImmyB0nes/OpenGym-HomeAssistant/main/docs/screenshots/card/v0101-dark-all.png" alt="All three cards in the dark theme" /><br/><sub>Muscle, week and next-training card (dark)</sub></td>
+    <td width="40%" align="center"><img src="https://raw.githubusercontent.com/JImmyB0nes/OpenGym-HomeAssistant/main/docs/screenshots/card/v0101-dark-all.png" alt="All three cards in the dark theme" /><br/><sub>Muscle, week and next-training card (dark)</sub><br/><br/><img src="https://raw.githubusercontent.com/JImmyB0nes/OpenGym-HomeAssistant/main/docs/screenshots/card/v011-progress-dark.png" alt="Progress card: 1RM trend, body weight and records" /><br/><sub>Progress card: 1RM trend, weight vs. goal, records</sub></td>
     <td width="60%" align="center"><img src="https://raw.githubusercontent.com/JImmyB0nes/OpenGym-HomeAssistant/main/docs/screenshots/card/v010-muscle-light.png" alt="Muscle card in the light theme" /><br/><sub>Muscle balance with stats (light)</sub><br/><br/><img src="https://raw.githubusercontent.com/JImmyB0nes/OpenGym-HomeAssistant/main/docs/screenshots/card/v010-next-dark-live.png" alt="Next training with live progress" /><br/><sub>Next training with live progress</sub></td>
   </tr>
 </table>
@@ -40,25 +42,27 @@
 
 | | |
 |:---|:---|
-| ⚡ **Real time** | Signed webhooks for *workout finished*, *new personal record* and *weigh-in* — as event entities, HA events, logbook entries and device triggers. |
-| 💡 **What to train today** | A recommendation from the recovery model: which muscle groups are fresh and behind their weekly target, plus the routine that fits — as a sensor and by voice. |
-| 🔄 **Always up to date** | Polling of the openGym API (default 15 min) plus a fast revision check every 30 s. |
-| 🧬 **Dashboard cards** | Muscle balance with openGym's body map, training week, next workout and progress (1RM trend, weight vs. goal, records) — bundled, no extra resource needed. |
-| 🏋️ **Sensors for everything** | Last workout, volume, week streak, next session, records, 1RM, weight & goal, fatigue, weekly sets per muscle. |
-| 💪 **14 muscle groups** | Rest days and recovery from openGym's exercise catalog (over 5,600 exercises, names in German/English). |
-| 🗓️ **Plan control** | Training plan and history as calendars; pick today's routine from a dropdown, set a rest day, move a workout, day note — written back conflict-safely. |
-| 🗣️ **Voice** | Ask Assist *"When is my next workout?"*, say *"Log 80.4 kilos"* or *"Start a 90 second rest"* — in German and English, set up automatically. |
-| 📈 **Full history** | Your whole openGym history (body weight, volume, 1RM per exercise) in Home Assistant's long-term statistics — back to your first workout, not just since installing. |
-| 📖 **Logbook** | Finished workouts, records and weigh-ins appear as readable lines in the logbook, no automation needed. |
-| ⏱️ **During training** | Rest-timer pushes to your devices, live progress *(admin)*, heart rate & zone from your watch. |
-| 🧑‍🏫 **Coach** | Ask it anything by voice or service, get a debrief of your workout (optionally automatic after every session), trigger a review, accept/reject suggestions via buttons *(if your instance offers the coach)*. |
-| 🌍 **Your language** | Entity names follow Home Assistant's language (German/English); entity IDs stay English, so automations and cards keep working. |
-| 🔐 **Secure & maintainable** | Pairing code instead of passwords, HMAC signature verification, reauth, repair hints, diagnostic data, update entity — tested against a real Home Assistant core in CI. |
+| **📊 See it** | |
+| 🧬 **Dashboard cards** | Muscle balance on openGym's body map, training week, next workout and progress (1RM trend, weight vs. goal, records) — bundled, no extra resource. |
+| 🏋️ **Sensors for everything** | Workouts, volume, streaks, records, 1RM, weight & goal, fatigue and weekly sets for 14 muscle groups (catalog of 5,600+ exercises, German/English names). |
+| 📈 **Full history** | Body weight, volume and 1RM per exercise in the long-term statistics — back to your first workout, not just since installing. |
+| **🤖 Ask it** | |
+| 🗣️ **Voice** | *"When is my next workout?"*, *"Log 80.4 kilos"*, *"What should I train today?"*, *"How was my week?"* — German and English, set up automatically. |
+| 🤖 **AI assistants** | Pick *openGym* in your AI conversation agent and ask anything: *"How did my deadlift develop since summer?"* |
+| 🧑‍🏫 **Coach** | Ask questions, get workout debriefs (optionally after every session), accept proposals *(instances with the Coach)*. |
+| **⚡ Automate it** | |
+| ⚡ **Real time** | Signed webhooks for workout finished, new record and weigh-in — as event entities, events, logbook lines and device triggers. |
+| 🏋️‍♀️ **Gym presence** | *Training now*, session duration and started/ended events — for music, lights or "do not disturb". |
+| 🎯 **Goals & weekly report** | Goal weight and weekly workout goal right in HA, plus a ready-made weekly report for a Sunday push. |
+| 💡 **What to train today** | Fresh muscle groups that are behind their weekly target, plus the routine that fits. |
+| 🗓️ **Plan control** | Plan and history as calendars; pick today's routine, set a rest day, move a workout — written back conflict-safely. |
+| ⏱️ **During training** | Rest-timer pushes to your devices, live progress, heart rate and zone from your watch. |
+| **🔐 Rely on it** | |
+| 👥 **Comparison & trainer view** | Where you stand among everyone who shares; for trainers, one device per member with an *inactive* flag. |
+| 🌍 **Your language, safe by design** | Names in your language with stable English IDs; pairing code instead of passwords, signed webhooks, repair hints — tested against a real Home Assistant in CI. |
 
 > [!TIP]
-> **New in 0.12:** event entities for workouts, records, weigh-ins and Coach results; a daily training recommendation (*"What should I train today?"*); ask the Coach by voice or service, and let it debrief your workouts.
->
-> **New in 0.11:** voice control with Assist, logbook entries, full history in the long-term statistics, the progress card, a rest-timer slider and a "today's routine" dropdown, translated entity names. Nothing to migrate — existing entity IDs stay as they are.
+> **New in 0.13:** goal weight and weekly workout goal, a weekly report (service and voice), gym presence with *Training now* and session events, openGym tools for AI assistants, the comparison with others and the trainer view. Nothing to migrate. All changes per version: [releases](https://github.com/JImmyB0nes/OpenGym-HomeAssistant/releases).
 
 ## 🚀 Quick start
 
@@ -80,7 +84,8 @@ flowchart LR
     HA --- C[Dashboard cards]
     HA --- V[Voice / Assist]
     HA --- S[Statistics & logbook]
-    HA --- A[Automations & triggers]
+    HA --- A[Automations, events & triggers]
+    HA --- L[AI assistants · openGym tools]
 ```
 
 </details>
@@ -281,7 +286,7 @@ The integration ships four cards (`custom:opengym-muscle-card`, `custom:opengym-
   lovelace:
     mode: yaml
     resources:
-      - url: /opengym/opengym-muscle-card.js?v=0.12.1
+      - url: /opengym/opengym-muscle-card.js?v=0.13.0
         type: module
   ```
 
@@ -398,6 +403,9 @@ Talk to openGym through Home Assistant's built-in voice assistant — on your ph
 | *"Was soll ich heute trainieren?"* · *"What should I train today?"* | *"Heute ideal: oberer Rücken, Bizeps und Waden. Dazu passt deine Routine Pull."* — or a rest day when nothing has recovered |
 | *"Frag den Coach, ob ich heute Beine trainieren soll"* · *"Ask the coach whether I should deload"* | reads out the Coach's answer *(Coach instances)* |
 | *"Wie war mein letztes Training?"* · *"How was my last workout?"* | the Coach's debrief: score out of 10 and a short summary *(Coach instances)* |
+| *"Wie war meine Woche?"* · *"Wie war meine letzte Woche?"* · *"How was last week?"* | the weekly report: workouts vs. plan, volume vs. the week before, records, streak, weight |
+| *"Wie viele Trainings fehlen mir noch?"* · *"Did I reach my weekly goal?"* | *"1 von 3 Trainings geschafft, noch 2 diese Woche."* |
+| *"Wie stehe ich im Vergleich?"* · *"How do I compare to the others?"* | where you sit among everyone who shares *(Coach instances with the comparison on)* |
 
 The Coach needs a few seconds to think. If it takes longer than about 25 seconds, Assist says so and the answer appears as a notification in Home Assistant (and in the logbook).
 
@@ -437,6 +445,8 @@ entities:
 
 Re-importing is idempotent, so nothing is duplicated. Switch it off in the integration **options → Import history into long-term statistics**.
 
+<a id="what-to-train-today"></a>
+
 ## 💡 What to train today
 
 `sensor.opengym_training_recommendation` reads openGym's recovery model every time your data changes:
@@ -460,6 +470,8 @@ automation:
           title: "openGym"
           message: "{{ state_attr('sensor.opengym_training_recommendation', 'text') }}"
 ```
+
+<a id="coach"></a>
 
 ## 🧑‍🏫 Coach
 
@@ -498,6 +510,97 @@ automation:
           message: "{{ trigger.to_state.attributes.summary }}"
 ```
 
+<a id="goals"></a>
+
+## 🎯 Goals & weekly report
+
+| | |
+|---|---|
+| `number.opengym_goal_weight` | openGym's goal weight, **written back to the app** (`0` = no goal). The goal line in the cards and `sensor.opengym_goal_weight` follow it. |
+| `number.opengym_weekly_workout_goal` | Workouts per week you aim for. Kept in Home Assistant; until you set it, it follows the number of sessions in your weekly plan (`0` = follow the plan again). |
+| `sensor.opengym_weekly_goal` | Progress in % — attributes `done`, `goal`, `remaining`, `reached`, `planned`. |
+| `opengym.get_weekly_report` | Numbers **and a ready-made sentence** for this week (`week_offset: 0`) or an earlier one: workouts vs. plan, missed sessions, volume vs. the week before, working sets, records, best session, week streak, weight change. |
+
+```yaml
+# Sunday evening: the week in one push
+automation:
+  - alias: "Weekly report"
+    triggers:
+      - trigger: time
+        at: "20:00:00"
+    conditions:
+      - condition: time
+        weekday: sun
+    actions:
+      - action: opengym.get_weekly_report
+        response_variable: week
+      - action: notify.mobile_app_my_phone
+        data:
+          title: "Your training week"
+          message: "{{ week.text }}"
+```
+
+<a id="gym-presence"></a>
+
+## 🏋️‍♀️ Gym presence
+
+While a session runs, Home Assistant knows it:
+
+- `binary_sensor.opengym_training_now` — `on` during a session (attributes `source`, `name`, `started_at`).
+- `sensor.opengym_workout_duration` — minutes into the running session.
+- `event.opengym_workout_session` — `started` / `ended` (with `duration_min`); also as `opengym_workout_started` / `opengym_workout_ended` on the event bus and in the logbook.
+
+The best source is openGym's **live presence**, which openGym only shares with **admin** accounts. Without admin rights, a **paired watch** works too: recent watch events count as a session (best effort — they are only visible until the phone picked them up). With neither, these entities are not created.
+
+```yaml
+# Home gym: music on, phone quiet while lifting
+automation:
+  - alias: "Gym mode"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.opengym_training_now
+    actions:
+      - action: "{{ 'media_player.media_play' if trigger.to_state.state == 'on' else 'media_player.media_pause' }}"
+        target:
+          entity_id: media_player.gym_speaker
+```
+
+<a id="ai-assistants"></a>
+
+## 🤖 AI assistants
+
+Using an AI conversation agent (OpenAI, Anthropic, Google, Ollama, …)? In its options under **Control Home Assistant**, tick **openGym** (you can keep *Assist* ticked too). The model can then look things up on its own — read-only, it never changes anything in openGym:
+
+| Tool | What the model gets |
+|---|---|
+| `opengym_overview` | last workout, this week vs. plan and goal, streaks, next workout, today's recommendation, body weight and goal, training now |
+| `opengym_workout_history` | workouts of the last N days with exercises, best sets, volume, duration |
+| `opengym_exercise_progress` | estimated 1RM over time for one exercise, found by (part of) its English or German name |
+| `opengym_muscle_status` | per muscle group: sets this week vs. target, recovery, last trained |
+| `opengym_body_weight` | weigh-ins, goal and change |
+| `opengym_weekly_report` | the weekly report of any week |
+
+Questions like *"How did my deadlift develop since summer?"*, *"Which muscles did I neglect this month?"* or *"Was I more consistent in November than in October?"* then just work.
+
+<a id="comparison"></a>
+
+## 👥 Comparison & trainer view
+
+**Comparison** *(Coach instances)* — `sensor.opengym_comparison`: the share of everyone on the instance who shares whom you are stronger than (averaged over the exercises), plus sessions per week against the median and per-exercise medians as attributes. openGym only computes it when the admin switched the comparison on, you share your own numbers and at least three people do; otherwise the attribute `reason` says which (`off`, `not_sharing`, `too_few`).
+
+**Trainer view** — if the paired account is a **trainer** in openGym, every connected member gets their own device under the openGym device:
+
+| Entity | Shows |
+|---|---|
+| `sensor.opengym_<member>_last_workout` | date of the last workout |
+| `sensor.opengym_<member>_days_without_workout` | days since then |
+| `sensor.opengym_<member>_week_streak` | weeks in a row with training |
+| `sensor.opengym_<member>_workouts_this_week` | sessions this week (`planned` as attribute) |
+| `sensor.opengym_<member>_body_weight` | latest weigh-in and its 14-day change |
+| `binary_sensor.opengym_<member>_inactive` | `on` after 7 days without a workout (also missed sessions, records, pending suggestions as attributes) |
+
+Each value only appears where the member shares that category with you; new members show up without a restart. For accounts that are not trainers, nothing is created and the trainer list is not asked again.
+
 ## 📖 Logbook
 
 No automation needed: every finished workout, personal record and weigh-in lands in Home Assistant's **logbook** as a readable line, e.g.
@@ -510,68 +613,97 @@ No automation needed: every finished workout, personal record and weigh-in lands
 Entity **names** follow Home Assistant's language (German or English). Entity **IDs** are always built from the English names and the device name *openGym* — in every language — so the IDs below, the cards' defaults and your automations stay valid. If you renamed the integration entry, the prefix changes. Existing entities keep their IDs on updates.
 
 <details>
-<summary><b>Sensors</b></summary>
+<summary><b>🏋️ Training & progress</b></summary>
 
 | Entity | Shows |
 |---|---|
 | `sensor.opengym_last_workout` | last workout (date, volume, sets as attributes) |
-| `sensor.opengym_last_personal_record` | records of the last workout |
-| `sensor.opengym_last_weigh_in` | weight — a real scale sensor, for energy dashboards & co. |
-| `sensor.opengym_volume_this_week` | volume this week (kg) |
-| `sensor.opengym_workouts_this_week` | sessions this week |
-| `sensor.opengym_workout_streak` | training days in a row |
-| `sensor.opengym_week_streak` | *(0.10.1)* week streak like in openGym: consecutive weeks with training, incl. freeze (one every 4 weeks, max 2); the current week does not break the streak |
 | `sensor.opengym_days_since_last_workout` | days without training — for reminders |
-| `sensor.opengym_next_session` | `Push · 2026-11-16` or `Rest` |
+| `sensor.opengym_workouts_this_week` | sessions this week |
+| `sensor.opengym_volume_this_week` | volume this week |
 | `sensor.opengym_total_lifted` | volume lifted ever |
-| `sensor.opengym_goal_weight` | goal weight with `delta` and `at_or_below_goal` |
-| `sensor.opengym_personal_records` | number of personal records, all per exercise as attribute |
-| `sensor.opengym_workout_heart_rate` | avg heart rate of the last workout (if HR sets exist) |
-| `sensor.opengym_estimated_1rm` | best estimated 1RM (Epley), all exercises as attribute |
-| `sensor.opengym_custom_exercises` | number of custom exercises (list as attribute) |
-| `sensor.opengym_muscle_fatigue` | fatigue per muscle (half-life model) as attributes |
+| `sensor.opengym_workout_streak` | training days in a row |
+| `sensor.opengym_week_streak` | weeks in a row with training, like in openGym (one freeze every 4 weeks, max 2; the running week never breaks it) |
 | `sensor.opengym_weekly_training_history` | 12-week history (sets, sessions, volume) for the heatmap |
-| `sensor.opengym_muscle_balance` | weekly sets per muscle, target ranges, last trained, best 1RM, PRs of the week, weight history, avg HR — as attributes for the cards |
-| `sensor.opengym_live_workout_progress` | *(0.10)* progress of the ongoing workout in % (exercise x/y, sets x/y as attributes; needs admin rights) |
-| `sensor.opengym_rest_timer` | *(0.10)* rest timer from HA: `idle` / `running`, end as attribute `ends_at`, remaining time `remaining` |
-| `sensor.opengym_<muscle>_weekly_sets` | *(0.10)* effective sets this week per muscle — with `state_class: measurement`, so long-term statistics |
-| `sensor.opengym_coach` | *(0.10, coach only)* `idle` · `queued` · `running` · `proposal`, suggestion and changes as attributes |
-| `sensor.opengym_paired_watches` | *(0.10, watch feature only)* paired watches, last seen |
-| `sensor.opengym_watch_heart_rate` | *(0.10)* latest heart rate from the watch (bpm). Watch sensors only exist once a watch is paired; they appear then without a restart. |
-| `sensor.opengym_heart_rate_zone` | *(0.10)* HR zone 1–5 (50/60/70/80/90 % of max HR from the options) |
-
-Additionally *(0.10)*:
-
-- `binary_sensor.opengym_today_done` — `on` as soon as a workout or day note exists today (openGym's `nudge-check`)
-- `binary_sensor.opengym_workout_reminder_due` — `on` while openGym's reminder rule would still remind today
-- `button.opengym_accept_coach_proposal` / `button.opengym_reject_coach_proposal` — only if the instance offers the coach
-
-New in **0.12** — event entities (state = time of the latest event, details as attributes; pick them in the automation editor under *Entity → State*):
-- `event.opengym_workout_finished` — `name`, `date`, `duration_min`, `volume`, `sets`, `reps`, `exercises`, `unit`, `records`, `test`
-- `event.opengym_personal_record` — `workout`, `date`, `unit`, `records` (name, weight, reps)
-- `event.opengym_weigh_in` — `weight`, `unit`, `date`
-- `event.opengym_coach_result` — `answer` / `debrief` / `failed` with the Coach's result *(Coach instances)*
-- `sensor.opengym_training_recommendation` — see [What to train today](#-what-to-train-today)
-
-New in **0.11** — controls for the dashboard:
-- `select.opengym_today_s_routine` — today's routine (your openGym routines or *Rest day*). Picking one writes a day override into the plan, like swapping a day in the app; picking what the weekly plan has anyway removes the override.
-- `number.opengym_rest_timer_duration` — rest timer length (15 s – 10 min). Used by `opengym.start_rest_timer` without `seconds`, the next-workout card's button and voice. Until you move it, it follows your openGym rest setting.
+| `sensor.opengym_last_personal_record` | records of the last workout |
+| `sensor.opengym_personal_records` | number of personal records, all per exercise as attribute |
+| `sensor.opengym_estimated_1rm` | best estimated 1RM (Epley), all exercises as attribute |
+| `sensor.opengym_workout_heart_rate` | avg heart rate of the last workout (if HR was recorded) |
+| `sensor.opengym_custom_exercises` | number of custom exercises (list as attribute) |
+| `binary_sensor.opengym_worked_out_today` / `binary_sensor.opengym_worked_out_this_week` | trained today / in the last 7 days |
 
 </details>
 
 <details>
-<summary><b>Muscles, calendars & binary sensors</b></summary>
+<summary><b>🎯 Body weight, goals & plan</b></summary>
 
-From openGym's exercise catalog (all library exercises, same weights as the app: primary muscle 1.0, secondary 0.4; custom exercises via their muscles or body part), covering 14 groups. In entity IDs they are called `chest`, `upper_back`, `lower_back`, `traps`, `shoulders`, `biceps`, `triceps`, `forearms`, `quadriceps`, `hamstrings`, `adductors`, `calves`, `glutes` and `core`:
+| Entity | Shows |
+|---|---|
+| `sensor.opengym_last_weigh_in` | weight — a real scale sensor |
+| `sensor.opengym_goal_weight` | goal weight with `delta` and `at_or_below_goal` |
+| `number.opengym_goal_weight` | set the goal weight — written back to openGym (`0` = no goal) |
+| `number.opengym_weekly_workout_goal` | workouts per week to aim for (follows the weekly plan until set) |
+| `sensor.opengym_weekly_goal` | progress towards it in % (`done`, `goal`, `remaining`, `reached`) |
+| `sensor.opengym_next_session` | `Push · 2026-11-16` or `Rest`, exercises as attributes |
+| `sensor.opengym_training_recommendation` | what to train today — see [What to train today](#what-to-train-today) |
+| `select.opengym_today_s_routine` | today's routine or *Rest day*; picking one writes a day override, picking what the plan has anyway removes it |
+| `binary_sensor.opengym_rest_day` | `on` when no session is planned today |
+| `binary_sensor.opengym_today_done` | `on` once today has a workout or a day note (openGym's `nudge-check`) |
+| `binary_sensor.opengym_workout_reminder_due` | `on` while openGym's reminder rule would still remind today |
+| `calendar.opengym_training_plan` | weekly plan incl. day overrides |
+| `calendar.opengym_workout_history` | completed workouts |
 
-- `sensor.opengym_<group>_idle` (e.g. `sensor.opengym_chest_idle`) — days since the last session (`999` = never)
-- `binary_sensor.opengym_<group>_recovering` — `on` while the group (< 2 days) is still recovering
-- `binary_sensor.opengym_rest_day` — `on` when no session is planned today
-- `binary_sensor.opengym_worked_out_today` / `binary_sensor.opengym_worked_out_this_week` — trained triggers for automations
-- `binary_sensor.opengym_active_workout` — `on` while lifting live (with attributes: name, exercise, sets). Requires admin rights on the openGym instance. Without them, since 0.10.1 the sensor is not created at all.
-- `calendar.opengym_training_plan` — weekly plan incl. day overrides
-- `calendar.opengym_workout_history` — completed workouts as a calendar
-- `update.opengym_opengym_instance` — shows when the instance is behind the official release (installs before 0.11: `update.opengym_opengym_instanz`)
+</details>
+
+<details>
+<summary><b>💪 Muscles & recovery</b></summary>
+
+From openGym's exercise catalog (same weights as the app: primary muscle 1.0, secondary 0.4; custom exercises via their muscles or body part), covering 14 groups. In entity IDs they are called `chest`, `upper_back`, `lower_back`, `traps`, `shoulders`, `biceps`, `triceps`, `forearms`, `quadriceps`, `hamstrings`, `adductors`, `calves`, `glutes` and `core`:
+
+| Entity | Shows |
+|---|---|
+| `sensor.opengym_<group>_idle` (e.g. `sensor.opengym_chest_idle`) | days since the group was last trained (`999` = never) |
+| `sensor.opengym_<group>_weekly_sets` (e.g. `sensor.opengym_chest_weekly_sets`) | effective sets this week — with long-term statistics |
+| `binary_sensor.opengym_<group>_recovering` | `on` while the group (< 2 days) is still recovering |
+| `sensor.opengym_muscle_fatigue` | fatigue per muscle (half-life model) as attributes |
+| `sensor.opengym_muscle_balance` | everything the muscle card needs as attributes (sets vs. targets, last trained, best 1RM, week PRs, weight history, HR) |
+
+</details>
+
+<details>
+<summary><b>⏱️ During training</b></summary>
+
+| Entity | Shows |
+|---|---|
+| `binary_sensor.opengym_training_now` | `on` during a session — see [Gym presence](#gym-presence) |
+| `sensor.opengym_workout_duration` | minutes into the running session |
+| `event.opengym_workout_session` | `started` / `ended` (with `duration_min`) |
+| `binary_sensor.opengym_active_workout` | `on` while lifting live, with exercise and sets *(admin accounts)* |
+| `sensor.opengym_live_workout_progress` | progress of the running workout in % *(admin accounts)* |
+| `sensor.opengym_rest_timer` | rest timer started from HA: `idle` / `running`, `ends_at`, `remaining` |
+| `number.opengym_rest_timer_duration` | rest timer length (15 s – 10 min); follows openGym's rest setting until you move it |
+| `sensor.opengym_paired_watches` | paired watches, last seen *(once a watch is paired)* |
+| `sensor.opengym_watch_heart_rate` / `sensor.opengym_heart_rate_zone` | latest heart rate from the watch and its zone 1–5 (% of max HR from the options) |
+
+</details>
+
+<details>
+<summary><b>⚡ Events, Coach & more</b></summary>
+
+Event entities: the state is the time of the latest event, the details are attributes — pick them in the automation editor under *Entity → State*.
+
+| Entity | Shows |
+|---|---|
+| `event.opengym_workout_finished` | `name`, `date`, `duration_min`, `volume`, `sets`, `reps`, `exercises`, `unit`, `records`, `test` |
+| `event.opengym_personal_record` | `workout`, `date`, `unit`, `records` (name, weight, reps) |
+| `event.opengym_weigh_in` | `weight`, `unit`, `date` |
+| `event.opengym_coach_result` | `answer` / `debrief` / `failed` with the Coach's result *(Coach instances)* |
+| `sensor.opengym_coach` | `idle` · `queued` · `running` · `proposal`; the proposal and the last answers as attributes *(Coach instances)* |
+| `button.opengym_accept_coach_proposal` / `button.opengym_reject_coach_proposal` | accept or reject the Coach's proposal *(Coach instances)* |
+| `sensor.opengym_comparison` | how you sit against everyone who shares — see [Comparison](#comparison) *(Coach instances)* |
+| `update.opengym_opengym_instance` | your openGym instance against the latest openGym release (installs before 0.11: `update.opengym_opengym_instanz`) |
+
+Trainer accounts additionally get one device per member — see [Trainer view](#comparison).
 
 </details>
 
@@ -590,27 +722,29 @@ The **openGym** device offers in the automation editor:
 <details>
 <summary><b>Services</b></summary>
 
+| Service | Does |
+|---|---|
+| `opengym.log_weighin` | log a weigh-in (another unit is converted; openGym's unit setting never changes) |
+| `opengym.start_rest_timer` / `opengym.cancel_rest_timer` | rest-timer push to your devices |
+| `opengym.set_rest_day` · `opengym.move_day` · `opengym.add_day_note` | edit the plan (conflict-safe) |
+| `opengym.get_weekly_report` | weekly numbers and a ready-made sentence *(response)* |
+| `opengym.get_workout_history` · `opengym.get_routines` | history with summary, routines with exercises *(response)* |
+| `opengym.coach_ask` · `opengym.coach_debrief` · `opengym.coach_review` | talk to the Coach *(Coach instances)* |
+| `opengym.trigger_test_event` | have openGym send a test webhook |
+
+Multiple openGym profiles? Every service optionally takes `entry_id`.
+
 ```yaml
 action: opengym.log_weighin
 data:
   weight: 80.4
-  unit: kg            # optional; default: your openGym unit. Another unit is
-                      # converted – openGym's unit setting never changes
+  unit: kg            # optional; default: your openGym unit
   date: "2026-11-13"  # optional, default: today
 
-action: opengym.trigger_test_event
-data:
-  event_type: workout.finished
-```
-
-New in **0.10**:
-
-```yaml
 # Rest timer: openGym sends the push to your devices that rings when it expires
 action: opengym.start_rest_timer
 data:
-  seconds: 90          # optional, default: your rest time from openGym (otherwise 90)
-action: opengym.cancel_rest_timer
+  seconds: 90          # optional, default: the rest-timer duration slider
 
 # Edit the plan (writes with baseRev; on 409 the change is re-applied to the new
 # state, up to 4 attempts)
@@ -626,26 +760,18 @@ data:
   tag: sick            # sick | travel | rest | injured — today or earlier only
   text: "Flu"
 
-# Coach review (answer arrives as proposal → sensor.opengym_coach + buttons)
-action: opengym.coach_review
-data:
-  note: "Knee twinges, fewer squats"
-  lang: en
-```
-
-Multiple openGym profiles? Every service optionally takes `entry_id`.
-
-```yaml
-# Workout history with summary — ideal for weekly reports
+# Workout history with summary
 action: opengym.get_workout_history
 data:
   days: 7
 response_variable: history
 # -> history.summary: { total_workouts, total_volume, workout_days, avg_duration_min, unit }
 
-# Routines with exercises — e.g. for dashboard selection
-action: opengym.get_routines
-response_variable: routines
+# Coach review (answer arrives as proposal → sensor.opengym_coach + buttons)
+action: opengym.coach_review
+data:
+  note: "Knee twinges, fewer squats"
+  lang: en
 ```
 
 </details>
@@ -662,6 +788,8 @@ For those who want to know exactly:
 | `weighin.logged` | `opengym_weighin_logged` |
 | *(Coach answer, HA-started)* | `opengym_coach_answer` |
 | *(Coach debrief, HA-started)* | `opengym_coach_debrief` |
+| *(session started, presence/watch)* | `opengym_workout_started` |
+| *(session ended, with `duration_min`)* | `opengym_workout_ended` |
 
 Each event also shows up in the **logbook** (see above). The event data is openGym's webhook payload (`data.workout`, `data.records`, `data.weighin`), see openGym's `docs/INTEGRATIONS.md`.
 
@@ -842,7 +970,7 @@ Add the integration multiple times, one pairing code per profile. Every service 
 <details>
 <summary><b>What can be configured?</b></summary>
 
-Via the integration's **options**: polling interval (default 15 min), fast check (default 30 s, `0` = off), maximum heart rate for the HR zones (default 190), voice commands (on), the long-term statistics import (on) and the automatic Coach debrief (off). On the device: the rest timer duration and today's routine.
+Via the integration's **options**: polling interval (default 15 min), fast check (default 30 s, `0` = off), maximum heart rate for the HR zones (default 190), voice commands (on), the long-term statistics import (on) and the automatic Coach debrief (off). On the device: the rest timer duration, today's routine, the goal weight and the weekly workout goal.
 </details>
 
 <details>

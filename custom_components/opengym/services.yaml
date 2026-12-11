@@ -155,6 +155,23 @@ coach_debrief:
       selector:
         text:
 
+get_weekly_report:
+  fields:
+    week_offset:
+      default: 0
+      selector:
+        number:
+          min: -52
+          max: 0
+          mode: box
+    lang:
+      example: de
+      selector:
+        text:
+    entry_id:
+      selector:
+        text:
+
 set_rest_day:
   fields:
     date:

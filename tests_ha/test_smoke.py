@@ -60,8 +60,22 @@ PENDING = {
 }
 
 
+COHORT = {"ok": True, "enabled": True, "sharing": True, "people": 12, "minPeople": 3, "unit": "kg",
+          "sessionsPerWeek": {"median": 2.5, "you": 3.2}, "rankPct": 63,
+          "exercises": [{"id": "0025", "name": "Bench Press", "people": 9, "median": 85, "you": 101.3}]}
+
+MEMBERS = {"today": "2026-12-11", "requests": 0, "leads": [], "members": [
+    {"grantId": "g1", "member": {"id": "m1", "name": "Lena"}, "gym": None, "levels": {"metrics": "view"},
+     "paused": False, "since": 1, "exNames": [],
+     "summary": {"shares": ["metrics", "bodyweight"], "lastWorkout": "2026-12-01", "streak": 4,
+                 "week": {"done": 1, "planned": 3}, "perWeek": 2.5, "idleDays": 10, "unit": "kg",
+                 "weight": {"last": 64.2, "d": "2026-12-09", "delta": -0.6, "days": 14},
+                 "flags": [{"kind": "inactive", "days": 10}, {"kind": "missed", "n": 2, "days": []}]}},
+]}
+
+
 def _mock_all(aioclient_mock, *, coach=True, watch=True, integrations=True, rev=True, failing=False,
-              admin=True, links=True):
+              admin=True, links=True, trainer=False):
     aioclient_mock.get(f"{URL}/api/data", headers=H, json={"state": _state(), "rev": 7})
     aioclient_mock.get(f"{URL}/api/me", headers=H, json={"user": {"id": "u1", "name": "Jessica"}})
     if admin:
@@ -99,6 +113,14 @@ def _mock_all(aioclient_mock, *, coach=True, watch=True, integrations=True, rev=
         aioclient_mock.post(f"{URL}/api/integrations/retry", headers=H, json={"requeued": 2, "connection": conn})
     else:
         aioclient_mock.get(f"{URL}/api/integrations", status=404, text="off")
+    if coach:
+        aioclient_mock.get(f"{URL}/api/coach/cohort", headers=H, json=COHORT)
+    else:
+        aioclient_mock.get(f"{URL}/api/coach/cohort", status=503, headers=H, json={"error": "Coach off", "code": "off"})
+    if trainer:
+        aioclient_mock.get(f"{URL}/api/trainer/members", headers=H, json=MEMBERS)
+    else:
+        aioclient_mock.get(f"{URL}/api/trainer/members", status=403, headers=H, json={"error": "not a trainer"})
     aioclient_mock.post(f"{URL}/api/push/rest-timer", headers=H, json={"ok": True})
     aioclient_mock.post(f"{URL}/api/push/rest-timer/cancel", headers=H, json={"ok": True})
 

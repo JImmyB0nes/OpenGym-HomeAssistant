@@ -907,3 +907,80 @@ class OpenGymState:
             base["routine"] = best[1].get("name") or "Workout"
             base["routine_id"] = best[1].get("id")
         return {"kind": "train", "muscles": muscles, **base}
+
+    # --- goals and the weekly report ---------------------------------------------
+
+    def planned_sessions(self, today: date) -> int:
+        """Sessions the weekly plan (with day overrides) holds this calendar week."""
+        monday = self.week_start(today)
+        return sum(1 for i in range(7) if self.routine_for(monday + timedelta(days=i)))
+
+    def weekly_report(self, today: date, week_offset: int = 0) -> dict[str, Any]:
+        """Numbers for one calendar week (0 = this week, -1 = last week).
+
+        A running week counts up to `today`; volume and sets are compared with
+        the week before.
+        """
+        monday = self.week_start(today) + timedelta(weeks=week_offset)
+        end = min(monday + timedelta(days=6), today)
+        workouts = self.workouts_between(monday, end)
+        prev = self.workouts_between(monday - timedelta(weeks=1), monday - timedelta(days=1))
+
+        def _vol(items: list[dict[str, Any]]) -> float:
+            return round(sum(w.get("vol") or 0 for w in items if isinstance(w.get("vol"), (int, float))), 1)
+
+        volume, prev_volume = _vol(workouts), _vol(prev)
+        sets_by_muscle = self.week_sets(today, week_offset)
+        working_sets = sum(
+            self._working_sets(e.get("sets")) for w in workouts for e in w.get("entries") or []
+        )
+        pr_ids: list[str] = []
+        for w in workouts:
+            for ex_id in w.get("prs") or []:
+                if str(ex_id) not in pr_ids:
+                    pr_ids.append(str(ex_id))
+        planned = sum(1 for i in range(7) if self.routine_for(monday + timedelta(days=i)))
+        missed = [
+            (monday + timedelta(days=i)).isoformat() for i in range(7)
+            if monday + timedelta(days=i) < today
+            and self.routine_for(monday + timedelta(days=i))
+            and not self.workouts_between(monday + timedelta(days=i), monday + timedelta(days=i))
+        ]
+        weights = [(d, w) for d, w in self.daily_weights() if monday <= d <= end]
+        before = [w for d, w in self.daily_weights() if d < monday]
+        start_weight = before[-1] if before else (weights[0][1] if weights else None)
+        end_weight = weights[-1][1] if weights else None
+        best = max(workouts, key=lambda w: w.get("vol") or 0) if workouts else None
+        top = sorted(
+            ((m, v) for m, v in sets_by_muscle.items() if m in MUSCLE_TARGETS), key=lambda kv: -kv[1]
+        )[:3]
+        return {
+            "week_offset": week_offset,
+            "week_start": monday.isoformat(),
+            "week_end": (monday + timedelta(days=6)).isoformat(),
+            "complete": monday + timedelta(days=6) < today,
+            "workouts": len(workouts),
+            "workout_days": len({w.get("d") for w in workouts}),
+            "planned": planned,
+            "missed_days": missed,
+            "volume": volume,
+            "previous_volume": prev_volume,
+            "volume_change_pct": round((volume - prev_volume) / prev_volume * 100) if prev_volume else None,
+            "working_sets": working_sets,
+            "records": [
+                {"id": ex_id, "name": self.exercise_name(ex_id, self.lang)} for ex_id in pr_ids
+            ],
+            "top_muscles": [m for m, _ in top],
+            "best_workout": (
+                {"name": best.get("name") or "Workout", "date": best.get("d"), "volume": best.get("vol")}
+                if best else None
+            ),
+            "week_streak": self.week_streak(end).get("current"),
+            "weight_start": start_weight,
+            "weight_end": end_weight,
+            "weight_change": (
+                round(end_weight - start_weight, 1)
+                if start_weight is not None and end_weight is not None else None
+            ),
+            "unit": self.unit,
+        }

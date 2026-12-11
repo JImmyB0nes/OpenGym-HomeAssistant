@@ -51,6 +51,7 @@ from .const import (
     SERVICE_COACH_ASK,
     SERVICE_COACH_DEBRIEF,
     SERVICE_COACH_REVIEW,
+    SERVICE_GET_WEEKLY_REPORT,
     SERVICE_MOVE_DAY,
     SERVICE_SET_REST_DAY,
     SERVICE_START_REST_TIMER,
@@ -70,6 +71,7 @@ from .coordinator import OpenGymDataCoordinator
 from .frontend import async_schedule_frontend
 from .security import verify_signature
 from .sentences import async_install_sentences, async_remove_sentences
+from .llm_api import async_setup_llm_api
 from .websocket_api import async_setup_ws
 
 _LOGGER = logging.getLogger(__name__)
@@ -382,6 +384,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         """Have the Coach read one workout (default: the latest)."""
         return await _coach_job(call, "debrief", workout_id=call.data.get("workout_id"))
 
+    async def handle_get_weekly_report(call: ServiceCall) -> dict[str, Any]:
+        """Numbers and a ready-made sentence for one calendar week."""
+        runtime: OpenGymRuntime = _entry_for_call(hass, call).runtime_data
+        state = runtime.coordinator.data
+        if state is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="not_ready")
+        report = state.weekly_report(dt_util.now().date(), call.data.get("week_offset", 0))
+        report["text"] = logic.weekly_report_text(report, call.data.get("lang") or hass.config.language)
+        return report
+
     async def handle_coach_review(call: ServiceCall) -> dict[str, Any]:
         """Ask the openGym Coach to review the plan (answer arrives as a proposal)."""
         runtime: OpenGymRuntime = _entry_for_call(hass, call).runtime_data
@@ -624,10 +636,23 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             }),
             supports_response=SupportsResponse.OPTIONAL,
         )
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_GET_WEEKLY_REPORT,
+            handle_get_weekly_report,
+            schema=vol.Schema({
+                vol.Optional("week_offset", default=0): vol.All(vol.Coerce(int), vol.Range(min=-52, max=0)),
+                vol.Optional("lang"): cv.string,
+                **entry_field,
+            }),
+            supports_response=SupportsResponse.ONLY,
+        )
         hass.data.setdefault("_opengym_services", set()).add(DOMAIN)
 
     # WebSocket commands for the bundled card (detail panels, version check).
     async_setup_ws(hass)
+    # (0.13) openGym tools for AI conversation agents
+    async_setup_llm_api(hass)
 
     # Serve and register the bundled muscle card (once per HA start).
     if hass.state == CoreState.running:

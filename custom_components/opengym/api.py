@@ -269,6 +269,25 @@ class OpenGymApiClient:
             payload["lang"] = lang
         return await self._optional("POST", "/api/coach/debrief", payload=payload)
 
+    async def coach_cohort(self) -> dict[str, Any]:
+        """`GET /api/coach/cohort` (CoachCohort): medians of those who share."""
+        return await self._optional("GET", "/api/coach/cohort")
+
+    async def trainer_members(self, inactive_days: int = 7) -> dict[str, Any]:
+        """`GET /api/trainer/members` -> {today, members[], requests, leads}.
+
+        403 (not a trainer) and 404 (`trainers-off`) mean "no trainer view":
+        both become OpenGymFeatureOffError.
+        """
+        try:
+            return await self._optional(
+                "GET", "/api/trainer/members", params={"inactive": str(int(inactive_days))}
+            )
+        except OpenGymConnectionError as err:
+            if err.status == 403:
+                raise OpenGymFeatureOffError(str(err)) from err
+            raise
+
     async def coach_resolve(
         self,
         accepted: list[str] | None = None,
