@@ -66,7 +66,35 @@ intents:
           - "wie war mein [letztes] (training|workout)"
           - "(bewerte|beurteile) mein [letztes] (training|workout)"
           - "(trainingsauswertung|auswertung) [vom|von meinem] [letzten] [(training|workout)]"
+  OpenGymCompare:
+    data:
+      - sentences:
+          - "wie stehe ich im vergleich [zu den anderen]"
+          - "wie (gut|stark) bin ich im vergleich [zu den anderen]"
+          - "vergleich[e] mich mit den anderen"
+  OpenGymWeeklyReport:
+    data:
+      - sentences:
+          - "wie war (meine|die) {which} woche"
+          - "wie läuft (meine|die) {which} woche"
+          - "(wochenrückblick|wochenbilanz|trainingswoche) [für] [die] [{which} woche]"
+      - sentences:
+          - "wie war meine woche"
+          - "wie läuft meine woche"
+          - "wochenrückblick"
+  OpenGymWeeklyGoal:
+    data:
+      - sentences:
+          - "wie viele trainings fehlen [mir] [noch] [diese woche]"
+          - "(wie weit bin ich|wie steht es) mit meinem wochenziel"
+          - "habe ich mein wochenziel [schon] erreicht"
 lists:
+  which:
+    values:
+      - in: "(diese|aktuelle|laufende)"
+        out: "this"
+      - in: "(letzte|vergangene|vorige)"
+        out: "last"
   question:
     wildcard: true
   weight:

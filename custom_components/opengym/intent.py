@@ -31,6 +31,9 @@ INTENT_CANCEL_REST = "OpenGymCancelRestTimer"
 INTENT_RECOMMEND = "OpenGymRecommendation"
 INTENT_COACH_ASK = "OpenGymCoachAsk"
 INTENT_COACH_DEBRIEF = "OpenGymCoachDebrief"
+INTENT_COMPARE = "OpenGymCompare"
+INTENT_WEEKLY_REPORT = "OpenGymWeeklyReport"
+INTENT_WEEKLY_GOAL = "OpenGymWeeklyGoal"
 
 INTENTS = (
     INTENT_NEXT_WORKOUT,
@@ -42,6 +45,9 @@ INTENTS = (
     INTENT_RECOMMEND,
     INTENT_COACH_ASK,
     INTENT_COACH_DEBRIEF,
+    INTENT_COMPARE,
+    INTENT_WEEKLY_REPORT,
+    INTENT_WEEKLY_GOAL,
 )
 
 
@@ -57,6 +63,9 @@ async def async_setup_intents(hass: HomeAssistant) -> None:
         RecommendationHandler(),
         CoachAskHandler(),
         CoachDebriefHandler(),
+        CompareHandler(),
+        WeeklyReportHandler(),
+        WeeklyGoalHandler(),
     ):
         intent.async_register(hass, handler)
 
@@ -247,6 +256,38 @@ class CoachDebriefHandler(_OpenGymHandler):
 
     async def _answer(self, hass, runtime, slots, lang) -> str:
         return await _coach_voice(runtime, "debrief", lang)
+
+
+class CompareHandler(_OpenGymHandler):
+    intent_type = INTENT_COMPARE
+    description = "Compares your training with everyone on the openGym instance who shares"
+
+    async def _answer(self, hass, runtime, slots, lang) -> str:
+        coordinator = runtime.coordinator
+        if coordinator.coach_enabled:
+            await coordinator._async_update_cohort()  # noqa: SLF001 - fresh numbers for a question
+        return logic.cohort_text(coordinator.cohort if coordinator.coach_enabled else None, lang)
+
+
+class WeeklyReportHandler(_OpenGymHandler):
+    intent_type = INTENT_WEEKLY_REPORT
+    description = "Summarises one training week (this week or last week)"
+    slot_schema = {vol.Optional("which"): vol.In(["this", "last"])}
+
+    async def _answer(self, hass, runtime, slots, lang) -> str:
+        offset = -1 if (slots.get("which") or {}).get("value") == "last" else 0
+        report = runtime.coordinator.data.weekly_report(dt_util.now().date(), offset)
+        return logic.weekly_report_text(report, lang)
+
+
+class WeeklyGoalHandler(_OpenGymHandler):
+    intent_type = INTENT_WEEKLY_GOAL
+    description = "Tells how far you are with this week's workout goal"
+
+    async def _answer(self, hass, runtime, slots, lang) -> str:
+        today = dt_util.now().date()
+        coordinator = runtime.coordinator
+        return logic.goal_text(coordinator.data.week_count(today), coordinator.weekly_goal(today), lang)
 
 
 __all__ = ["INTENTS", "async_setup_intents"]

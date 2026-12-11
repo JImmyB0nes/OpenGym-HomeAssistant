@@ -13,7 +13,14 @@ from typing import Any
 from homeassistant.core import Event, HomeAssistant, callback
 
 from . import logic
-from .const import DOMAIN, EVENT_COACH_ANSWER, EVENT_COACH_DEBRIEF, EVENT_TYPES
+from .const import (
+    DOMAIN,
+    EVENT_COACH_ANSWER,
+    EVENT_COACH_DEBRIEF,
+    EVENT_TYPES,
+    EVENT_WORKOUT_ENDED,
+    EVENT_WORKOUT_STARTED,
+)
 
 LOGBOOK_ICONS = {
     "workout.finished": "mdi:weight-lifter",
@@ -58,3 +65,16 @@ def async_describe_events(
             }
 
         async_describe_event(DOMAIN, bus_event, _describe_coach)
+
+    for started, bus_event in ((True, EVENT_WORKOUT_STARTED), (False, EVENT_WORKOUT_ENDED)):
+
+        @callback
+        def _describe_session(event: Event, started: bool = started) -> dict[str, Any]:
+            data = dict(event.data)
+            return {
+                "name": _entry_title(data.get("entry_id")),
+                "message": logic.session_logbook_message(started, data, hass.config.language),
+                "icon": "mdi:weight-lifter" if started else "mdi:flag-checkered",
+            }
+
+        async_describe_event(DOMAIN, bus_event, _describe_session)

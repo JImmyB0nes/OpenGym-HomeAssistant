@@ -1068,3 +1068,155 @@ def coach_logbook_message(kind: str, result: dict[str, Any], lang: str | None) -
     if len(summary) > 160:
         summary = summary[:159].rstrip() + "…"
     return f"{head} – {summary}" if summary else head
+
+
+def ms_to_dt(value: Any):
+    """openGym epoch milliseconds -> aware UTC datetime (None if not a number)."""
+    from datetime import datetime, timezone
+
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0:
+        return None
+    try:
+        return datetime.fromtimestamp(value / 1000, tz=timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+# --- weekly report -------------------------------------------------------------
+
+
+def weekly_report_text(report: dict[str, Any], lang: str | None) -> str:
+    """'Diese Woche: 4 Trainings (Plan: 4), 18,2 t Volumen (+12 %), 2 Rekorde: …'."""
+    de = _lang(lang) == "de"
+    lang = _lang(lang)
+    unit = report.get("unit") or "kg"
+    n, planned = report.get("workouts") or 0, report.get("planned") or 0
+    offset = report.get("week_offset", 0)
+    if offset == 0:
+        head = "Diese Woche" if de else "This week"
+    elif offset == -1:
+        head = "Letzte Woche" if de else "Last week"
+    else:
+        head = f"Woche ab {report.get('week_start')}" if de else f"Week of {report.get('week_start')}"
+    if not n:
+        line = f"{head}: noch kein Training." if de else f"{head}: no workout yet."
+        if planned:
+            line += f" Geplant waren {planned}." if de else f" {planned} were planned."
+        return line
+    count = (f"{n} Training" if n == 1 else f"{n} Trainings") if de else (f"{n} workout" if n == 1 else f"{n} workouts")
+    if planned:
+        count += f" (Plan: {planned})" if de else f" (plan: {planned})"
+    volume = report.get("volume") or 0
+    vol_text = (f"{_fmt_num(round(volume / 1000, 1), lang)} t" if volume >= 10000 and unit == "kg"
+                else f"{_fmt_num(round(volume), lang)} {unit}")
+    parts = [count, f"{vol_text} {'Volumen' if de else 'volume'}"]
+    change = report.get("volume_change_pct")
+    if change is not None:
+        parts[-1] += f" ({'+' if change > 0 else ''}{change} %)"
+    records = [r["name"] for r in report.get("records") or []]
+    if records:
+        label = ("1 Rekord" if len(records) == 1 else f"{len(records)} Rekorde") if de else (
+            "1 record" if len(records) == 1 else f"{len(records)} records")
+        parts.append(f"{label}: {', '.join(records[:3])}")
+    text = f"{head}: " + ", ".join(parts) + "."
+    streak = report.get("week_streak") or 0
+    if streak > 1:
+        text += f" Wochenserie: {streak}." if de else f" Week streak: {streak}."
+    if report.get("weight_change") is not None and report.get("weight_end") is not None:
+        delta = report["weight_change"]
+        sign = "+" if delta > 0 else ("−" if delta < 0 else "±")
+        text += (f" Gewicht {_fmt_num(report['weight_end'], lang)} {unit} ({sign}{_fmt_num(abs(delta), lang)})."
+                 if de else f" Weight {_fmt_num(report['weight_end'], lang)} {unit} ({sign}{_fmt_num(abs(delta), lang)}).")
+    missed = len(report.get("missed_days") or [])
+    if missed:
+        text += (f" {missed} geplante{'s' if missed == 1 else ''} Training{'' if missed == 1 else 's'} ausgelassen."
+                 if de else f" {missed} planned workout{'' if missed == 1 else 's'} missed.")
+    return text
+
+
+# --- cohort comparison -----------------------------------------------------------
+
+
+def cohort_reason(cohort: dict[str, Any] | None) -> str | None:
+    """Why there is no comparison: off, not_sharing, too_few — None if there is one."""
+    c = cohort or {}
+    if c.get("ok"):
+        return None
+    if c.get("enabled") is False:
+        return "off"
+    if c.get("sharing") is False:
+        return "not_sharing"
+    return "too_few"
+
+
+def cohort_text(cohort: dict[str, Any] | None, lang: str | None) -> str:
+    """A voice line for the cohort comparison (GET /api/coach/cohort)."""
+    de = _lang(lang) == "de"
+    lang = _lang(lang)
+    reason = cohort_reason(cohort)
+    if cohort is None:
+        return speech("coach_off", lang)
+    if reason == "off":
+        return ("Der Vergleich ist auf deiner openGym-Instanz ausgeschaltet." if de
+                else "The comparison is switched off on your openGym instance.")
+    if reason == "not_sharing":
+        return ("Du teilst deine Werte nicht für den Vergleich. Das kannst du im Coach von openGym einschalten." if de
+                else "You don't share your numbers for the comparison. You can switch that on in openGym's Coach.")
+    if reason == "too_few":
+        return ("Für einen Vergleich teilen noch zu wenige ihre Werte." if de
+                else "Not enough people share their numbers for a comparison yet.")
+    parts = []
+    rank = cohort.get("rankPct")
+    if isinstance(rank, (int, float)):
+        parts.append(f"Du bist stärker als {rank} % der Vergleichsgruppe." if de
+                     else f"You are stronger than {rank} % of the group.")
+    spw = cohort.get("sessionsPerWeek") or {}
+    if isinstance(spw.get("you"), (int, float)) and isinstance(spw.get("median"), (int, float)):
+        parts.append(
+            f"Du trainierst {_fmt_num(float(spw['you']), lang)}-mal pro Woche, der Median liegt bei {_fmt_num(float(spw['median']), lang)}."
+            if de else
+            f"You train {_fmt_num(float(spw['you']), lang)} times a week, the median is {_fmt_num(float(spw['median']), lang)}.")
+    people = cohort.get("people")
+    if isinstance(people, int):
+        parts.append(f"Verglichen mit {people} Personen." if de else f"Compared with {people} people.")
+    return " ".join(parts) or (
+        "Für den Vergleich gibt es noch keine Werte." if de else "There are no numbers to compare yet.")
+
+
+
+def set_goal_weight(state: dict[str, Any], weight: float | None) -> dict[str, Any]:
+    """openGym's goal weight (`targetW`, flat in the document; null = no goal)."""
+    state["targetW"] = round(float(weight), 1) if weight else None
+    return state
+
+
+
+def session_logbook_message(started: bool, data: dict[str, Any], lang: str | None) -> str:
+    """'hat ein Training gestartet (Push)' / 'beendete das Training nach 54 min'."""
+    de = _lang(lang) == "de"
+    name = data.get("name")
+    if started:
+        text = "hat ein Training gestartet" if de else "started a workout"
+        return f"{text} ({name})" if name else text
+    minutes = data.get("duration_min")
+    text = "hat das Training beendet" if de else "finished the workout"
+    if name:
+        text += f" ({name})"
+    if isinstance(minutes, int) and minutes > 0:
+        text += f" nach {minutes} min" if de else f" after {minutes} min"
+    return text
+
+
+def goal_text(done: int, goal: int, lang: str | None) -> str:
+    """Voice line for the weekly workout goal."""
+    de = _lang(lang) == "de"
+    if not goal:
+        return ("Du hast kein Wochenziel und keinen Wochenplan." if de
+                else "You have no weekly goal and no weekly plan.")
+    if done >= goal:
+        return (f"Wochenziel erreicht: {done} von {goal} Trainings." if de
+                else f"Weekly goal reached: {done} of {goal} workouts.")
+    left = goal - done
+    if de:
+        return f"{done} von {goal} Trainings geschafft, noch {left} diese Woche."
+    return f"{done} of {goal} workouts done, {left} to go this week."

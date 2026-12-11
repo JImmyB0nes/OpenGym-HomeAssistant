@@ -29,7 +29,7 @@ class TestImports(unittest.TestCase):
         "const", "logic", "api", "security", "device_info", "state", "coordinator",
         "websocket_api", "sensor", "binary_sensor", "calendar", "update",
         "button", "number", "select", "repairs", "statistics", "sentences",
-        "logbook", "intent", "event",
+        "logbook", "intent", "event", "llm_api",
         "device_trigger", "device_action", "diagnostics", "config_flow",
         "__init__",
     )
@@ -79,7 +79,7 @@ class TestImports(unittest.TestCase):
             "DIAGNOSTICS", "DEVICE_TRIGGER", "DEVICE_ACTION",
         )
         const.UnitOfMass = type("UnitOfMass", (), {"KILOGRAMS": "kg", "POUNDS": "lb"})
-        const.UnitOfTime = type("UnitOfTime", (), {"DAYS": "d", "SECONDS": "s"})
+        const.UnitOfTime = type("UnitOfTime", (), {"DAYS": "d", "SECONDS": "s", "MINUTES": "min"})
         const.PERCENTAGE = "%"
         const.EntityCategory = _enum("EntityCategory", "CONFIG DIAGNOSTIC")
         const.EVENT_HOMEASSISTANT_START = "homeassistant_start"
@@ -172,10 +172,14 @@ class TestImports(unittest.TestCase):
             "MEASUREMENT": "measurement", "TOTAL": "total",
             "TOTAL_INCREASING": "total_increasing"})
 
-        num = _mod("homeassistant.components.number", ["RestoreNumber"])
+        num = _mod("homeassistant.components.number", ["RestoreNumber", "NumberEntity"])
+        num.NumberDeviceClass = type("NumberDeviceClass", (), {"WEIGHT": "weight"})
         num.NumberMode = _enum("NumberMode", "AUTO BOX SLIDER")
         _mod("homeassistant.components.select", ["SelectEntity"])
         _mod("homeassistant.components.event", ["EventEntity"])
+        llm = _mod("homeassistant.helpers.llm", ["API", "APIInstance", "Tool", "LLMContext", "ToolInput"])
+        llm.async_register_api = lambda hass, api: (lambda: None)
+        sys.modules["homeassistant.helpers"].llm = llm
         _mod("homeassistant.components.persistent_notification", ["async_create"])
         it = _mod("homeassistant.helpers.intent", ["Intent", "IntentResponse"])
         it.IntentHandler = type("IntentHandler", (), {})
@@ -183,8 +187,9 @@ class TestImports(unittest.TestCase):
         sys.modules["homeassistant.helpers"].intent = it
         sys.modules["homeassistant.helpers"].config_validation = cv
         sys.modules["homeassistant.core"].Event = type("Event", (), {})
-        _mod("homeassistant.components.binary_sensor",
-             ["BinarySensorDeviceClass", "BinarySensorEntity"])
+        bs = _mod("homeassistant.components.binary_sensor",
+                  ["BinarySensorDeviceClass", "BinarySensorEntity"])
+        bs.BinarySensorDeviceClass = type("BinarySensorDeviceClass", (), {"RUNNING": "running", "PROBLEM": "problem"})
         cal = _mod("homeassistant.components.calendar",
                    ["CalendarEntity", "CalendarEntityFeature", "CalendarEvent"])
         cal.CalendarEntityFeature = type("CalendarEntityFeature", (), {"EVENT": 1})

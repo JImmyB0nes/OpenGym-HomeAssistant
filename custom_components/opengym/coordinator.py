@@ -34,7 +34,11 @@ from .const import (
     DOMAIN,
     EVENT_COACH_ANSWER,
     EVENT_COACH_DEBRIEF,
+    EVENT_WORKOUT_ENDED,
+    EVENT_WORKOUT_STARTED,
     SCAN_INTERVAL,
+    TRAINER_INACTIVE_DAYS,
+    WATCH_SESSION_WINDOW,
 )
 from .statistics import async_import_statistics
 from .state import _MUSCLE_MAP, OpenGymState, _day  # noqa: F401  (re-exported)
@@ -106,6 +110,16 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
         self.coach_auto_debrief = bool(
             entry.options.get(CONF_COACH_AUTO_DEBRIEF, DEFAULT_COACH_AUTO_DEBRIEF)
         )
+        # cohort comparison (Coach instances); None = not available
+        self.cohort: dict[str, Any] | None = None
+        # trainer view: None = not checked yet, False = not a trainer / off
+        self.trainer_supported: bool | None = None
+        self.members: list[dict[str, Any]] = []
+        # goals kept in HA: workouts per week (None = the weekly plan's count)
+        self.weekly_goal_override: int | None = None
+        # the training session right now: {source, name, started_at} or None
+        self.session: dict[str, Any] | None = None
+        self._session_known = False
         # workout ids seen in the last full fetch (None = not fetched yet)
         self._known_workouts: set[str] | None = None
         # (9) integrations
@@ -147,6 +161,7 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
                         self._ok()
                         await self._async_update_presence()
                         await self._async_update_extras()
+                        self._update_session()  # also without the fast tick
                         return self.data
             state, rev = await self.client.get_state()
         except OpenGymUnauthorizedError as err:
@@ -162,6 +177,7 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
         snapshot = OpenGymState(state)
         snapshot.lang = getattr(self.hass.config, "language", None) or "en"
         await self._async_update_extras()
+        self._update_session()
         self._maybe_auto_debrief(snapshot)
         digest = snapshot.history_digest() if self.import_statistics else None
         if digest is not None and digest != self._stats_digest:
@@ -212,6 +228,98 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
         await self._async_update_coach()
         await self._async_update_watch(links=True)
         await self._async_update_integrations()
+        await self._async_update_cohort()
+        await self._async_update_trainer()
+
+    async def _async_update_cohort(self) -> None:
+        if not self.coach_enabled:
+            self.cohort = None
+            return
+        try:
+            data = await self.client.coach_cohort()
+        except OpenGymFeatureOffError:
+            self.cohort = None
+            return
+        except OpenGymError as err:
+            _LOGGER.debug("openGym: cohort read failed: %s", err)
+            return
+        self.cohort = data if isinstance(data, dict) else None
+
+    async def _async_update_trainer(self) -> None:
+        if self.trainer_supported is False:
+            return
+        try:
+            data = await self.client.trainer_members(TRAINER_INACTIVE_DAYS)
+        except OpenGymFeatureOffError:
+            self.trainer_supported = False
+            self.members = []
+            return
+        except OpenGymError as err:
+            _LOGGER.debug("openGym: trainer members read failed: %s", err)
+            return
+        self.trainer_supported = True
+        self.members = [
+            m for m in (data.get("members") if isinstance(data, dict) else None) or []
+            if isinstance(m, dict) and isinstance(m.get("member"), dict) and m["member"].get("id")
+        ]
+
+    def weekly_goal(self, today) -> int:
+        """Workouts per week to aim for: the number set in HA, else the plan's."""
+        if self.weekly_goal_override:
+            return self.weekly_goal_override
+        return self.data.planned_sessions(today) if self.data else 0
+
+    @property
+    def session_trackable(self) -> bool:
+        """Live presence (admin) or a paired watch: sessions can be followed."""
+        return bool(self.is_admin) or bool(self.watch_supported and self.watch_links)
+
+    def member(self, member_id: str) -> dict[str, Any] | None:
+        """One row of the trainer's member list by member id."""
+        return next((m for m in self.members if str(m["member"]["id"]) == member_id), None)
+
+    # --- training session (gym presence) ---------------------------------------
+
+    @callback
+    def _update_session(self) -> None:
+        """Track the session from live presence (admin) or recent watch events,
+        and fire started/ended on the bus when it changes."""
+        now = dt_util.utcnow()
+        current: dict[str, Any] | None = None
+        if self.presence:
+            started = logic.ms_to_dt(self.presence.get("startedAt"))
+            current = {
+                "source": "presence",
+                "name": self.presence.get("name"),
+                "started_at": started or (self.session or {}).get("started_at") or now,
+            }
+        elif self.watch_links:
+            stamps = [
+                at for ev in (self.watch_queue or {}).get("events") or []
+                if isinstance(ev, dict) and (at := logic.ms_to_dt(ev.get("at")))
+            ]
+            if stamps and (now - max(stamps)).total_seconds() <= WATCH_SESSION_WINDOW:
+                current = {
+                    "source": "watch",
+                    "name": (self.session or {}).get("name"),
+                    "started_at": (self.session or {}).get("started_at") or min(stamps),
+                }
+        previous, self.session = self.session, current
+        if not self._session_known:
+            self._session_known = True  # first reading after start-up: no event
+            return
+        if previous is None and current is not None:
+            self.hass.bus.async_fire(EVENT_WORKOUT_STARTED, {
+                "entry_id": self.entry.entry_id, "name": current["name"],
+                "source": current["source"], "started_at": current["started_at"].isoformat(),
+            })
+        elif previous is not None and current is None:
+            minutes = max(0, round((now - previous["started_at"]).total_seconds() / 60))
+            self.hass.bus.async_fire(EVENT_WORKOUT_ENDED, {
+                "entry_id": self.entry.entry_id, "name": previous["name"],
+                "source": previous["source"], "started_at": previous["started_at"].isoformat(),
+                "duration_min": minutes,
+            })
 
     async def _async_update_nudge(self) -> None:
         if not self.nudge_supported:
@@ -503,6 +611,9 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
         if self.rest_timer_end and dt_util.utcnow() >= self.rest_timer_end:
             self.rest_timer_end = None
             changed = True
+        before = self.session
+        self._update_session()
+        changed |= before != self.session or self.session is not None  # duration ticks
         if changed:
             self.async_update_listeners()
 

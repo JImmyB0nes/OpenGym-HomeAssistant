@@ -60,7 +60,34 @@ intents:
       - sentences:
           - "how was my [last] (workout|training|session)"
           - "(rate|review|debrief) my [last] (workout|training|session)"
+  OpenGymCompare:
+    data:
+      - sentences:
+          - "how do I compare [to|with] (the others|everyone|other people)"
+          - "how (good|strong) am I compared [to|with] (the others|everyone|other people)"
+          - "compare me [to|with] (the others|everyone)"
+  OpenGymWeeklyReport:
+    data:
+      - sentences:
+          - "how was {which} week"
+          - "how is {which} week going"
+          - "[my] weekly (report|review) [for {which} week]"
+      - sentences:
+          - "how was my week"
+          - "how is my week going"
+  OpenGymWeeklyGoal:
+    data:
+      - sentences:
+          - "how many workouts (are left|do I have left) [this week]"
+          - "how am I doing (with|on) my weekly goal"
+          - "did I (reach|hit) my weekly goal"
 lists:
+  which:
+    values:
+      - in: "(this|the current)"
+        out: "this"
+      - in: "(last|the last|previous|the previous)"
+        out: "last"
   question:
     wildcard: true
   weight:

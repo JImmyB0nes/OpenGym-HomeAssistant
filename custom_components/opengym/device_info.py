@@ -65,3 +65,22 @@ def suggested_entity_id(entry: ConfigEntry, platform: str, key: str | None) -> s
     name = _EN_NAMES.get(platform, {}).get(key or "", key or "")
     device = entry.title or "openGym"
     return f"{platform}.{slugify(device + ' ' + name)}"
+
+
+def member_device_info(entry: ConfigEntry, member_id: str, name: str | None) -> DeviceInfo:
+    """Trainer view: one device per connected member, under the openGym device."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, f"{entry.entry_id}_member_{member_id}")},
+        name=name or f"Member {member_id}",
+        manufacturer="openGym",
+        model="Member (trainer view)",
+        via_device=(DOMAIN, entry.entry_id),
+    )
+
+
+def suggested_member_entity_id(entry: ConfigEntry, platform: str, member_name: str | None, key: str) -> str:
+    """`sensor.opengym_<member>_<english name>` for a member's entity."""
+    from homeassistant.util import slugify
+
+    name = _EN_NAMES.get(platform, {}).get(key, key)
+    return f"{platform}.{slugify((entry.title or 'openGym') + ' ' + (member_name or 'member') + ' ' + name)}"

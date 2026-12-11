@@ -52,6 +52,11 @@ EVENT_TYPES: Final = {
 # Coach results Home Assistant asked for (fired on the bus, logbook, event entity)
 EVENT_COACH_ANSWER: Final = "opengym_coach_answer"
 EVENT_COACH_DEBRIEF: Final = "opengym_coach_debrief"
+# A training session started / ended (live presence, else recent watch events)
+EVENT_WORKOUT_STARTED: Final = "opengym_workout_started"
+EVENT_WORKOUT_ENDED: Final = "opengym_workout_ended"
+# Watch events newer than this count as "training right now" (seconds)
+WATCH_SESSION_WINDOW = 10 * 60
 
 # Max clock skew accepted in the signature timestamp (seconds)
 SIGNATURE_MAX_AGE = 300
@@ -86,6 +91,9 @@ SERVICE_MOVE_DAY = "move_day"
 SERVICE_ADD_DAY_NOTE = "add_day_note"
 SERVICE_COACH_ASK = "coach_ask"
 SERVICE_COACH_DEBRIEF = "coach_debrief"
+SERVICE_GET_WEEKLY_REPORT = "get_weekly_report"
+# Trainer view: days without a workout before a member counts as inactive
+TRAINER_INACTIVE_DAYS = 7
 
 # Coach: debrief every new workout automatically (uses the Coach's daily budget)
 CONF_COACH_AUTO_DEBRIEF = "coach_auto_debrief"

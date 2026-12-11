@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -27,7 +27,13 @@ from .const import (
 )
 from .coordinator import OpenGymDataCoordinator
 from .state import OpenGymState
-from .device_info import open_gym_device_info, prune_entities, suggested_entity_id
+from .device_info import (
+    member_device_info,
+    open_gym_device_info,
+    prune_entities,
+    suggested_entity_id,
+    suggested_member_entity_id,
+)
 
 # (key, kind) — kind selects the value function below; names come from
 # the translations (entity.sensor.<key>.name).
@@ -51,6 +57,7 @@ STATIC_SENSORS = (
     ("muscle_fatigue", "fatigue"),
     ("week_history", "history"),
     ("recommendation", "recommend"),
+    ("weekly_goal", "weekly_goal"),
 )
 
 
@@ -84,6 +91,10 @@ async def async_setup_entry(
         entities.append(CoachStatusSensor(coordinator, entry))
     elif coordinator.coach_enabled is False:
         prune_entities(hass, entry, "sensor", ("coach_status",))
+    if coordinator.coach_enabled:
+        entities.append(CohortSensor(coordinator, entry))
+    elif coordinator.coach_enabled is False:
+        prune_entities(hass, entry, "sensor", ("comparison",))
     if coordinator.watch_supported is False or (
         coordinator.watch_supported and not coordinator.watch_links
     ):
@@ -109,6 +120,43 @@ async def async_setup_entry(
 
     _add_watch_sensors()
     entry.async_on_unload(coordinator.async_add_listener(_add_watch_sensors))
+
+    if coordinator.is_admin is False and (
+        coordinator.watch_supported is False or (coordinator.watch_supported and not coordinator.watch_links)
+    ):
+        # no live presence and no watch: these come back by themselves once possible
+        prune_entities(hass, entry, "sensor", ("workout_duration",))
+    # (0.13) session duration: live presence (admin) or a paired watch
+    session_added = False
+
+    @callback
+    def _add_session_sensor() -> None:
+        nonlocal session_added
+        if session_added or not coordinator.session_trackable:
+            return
+        session_added = True
+        async_add_entities([WorkoutDurationSensor(coordinator, entry)])
+
+    _add_session_sensor()
+    entry.async_on_unload(coordinator.async_add_listener(_add_session_sensor))
+
+    # (0.13) trainer view: one device per member, added as members appear
+    known_members: set[str] = set()
+
+    @callback
+    def _add_member_sensors() -> None:
+        new = []
+        for row in coordinator.members:
+            member_id = str(row["member"]["id"])
+            if member_id in known_members:
+                continue
+            known_members.add(member_id)
+            new += [MemberSensor(coordinator, entry, row, key) for key in MEMBER_SENSORS]
+        if new:
+            async_add_entities(new)
+
+    _add_member_sensors()
+    entry.async_on_unload(coordinator.async_add_listener(_add_member_sensors))
 
 
 class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
@@ -155,6 +203,10 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
         elif kind == "week_streak":
             self._attr_icon = "mdi:fire"
             self._attr_native_unit_of_measurement = "wk"
+        elif kind == "weekly_goal":
+            self._attr_icon = "mdi:bullseye-arrow"
+            self._attr_native_unit_of_measurement = PERCENTAGE
+            self._attr_state_class = SensorStateClass.MEASUREMENT
         elif kind == "recommend":
             self._attr_icon = "mdi:lightbulb-on-outline"
         elif kind == "history":
@@ -266,6 +318,10 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
             return sum(1 for w in state.week_history(dt_util.now().date()) if w["workouts"])
         if self._kind == "recommend":
             return logic.recommendation_state(state.recommendation(dt_util.now().date()), state.lang)
+        if self._kind == "weekly_goal":
+            goal = self.coordinator.weekly_goal(dt_util.now().date())
+            done = state.week_count(dt_util.now().date())
+            return round(100 * done / goal) if goal else None
         return None
 
     @property
@@ -394,6 +450,18 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
             }
         if self._kind == "history":
             return {"weeks": state.week_history(dt_util.now().date())}
+        if self._kind == "weekly_goal":
+            today = dt_util.now().date()
+            goal = self.coordinator.weekly_goal(today)
+            done = state.week_count(today)
+            return {
+                "done": done,
+                "goal": goal,
+                "remaining": max(0, goal - done) if goal else None,
+                "reached": bool(goal) and done >= goal,
+                "planned": state.planned_sessions(today),
+                "week_start": state.week_start(today).isoformat(),
+            }
         if self._kind == "recommend":
             rec = state.recommendation(dt_util.now().date())
             return {
@@ -670,3 +738,162 @@ class WatchHeartRateZoneSensor(_WatchBase):
 def dt_from_ms(ms: float) -> str:
     """openGym timestamps are epoch milliseconds."""
     return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).isoformat()
+
+
+class CohortSensor(_Base):
+    """How you sit against everyone on the instance who shares (Coach cohort)."""
+
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_icon = "mdi:account-group"
+
+    def __init__(self, coordinator, entry) -> None:
+        super().__init__(coordinator, entry, "comparison")
+
+    @property
+    def available(self) -> bool:
+        return self.coordinator.last_update_success and bool(self.coordinator.coach_enabled)
+
+    @property
+    def native_value(self) -> int | None:
+        cohort = self.coordinator.cohort or {}
+        rank = cohort.get("rankPct") if cohort.get("ok") else None
+        return rank if isinstance(rank, (int, float)) and not isinstance(rank, bool) else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        cohort = self.coordinator.cohort or {}
+        spw = cohort.get("sessionsPerWeek") if isinstance(cohort.get("sessionsPerWeek"), dict) else {}
+        state = self.coordinator.data
+        return {
+            "reason": logic.cohort_reason(cohort) if self.coordinator.cohort is not None else "off",
+            "people": cohort.get("people"),
+            "sessions_per_week": spw.get("you"),
+            "sessions_per_week_median": spw.get("median"),
+            "unit": cohort.get("unit"),
+            "exercises": [
+                {k: ex.get(k) for k in ("id", "name", "you", "median", "people")}
+                for ex in (cohort.get("exercises") or [])[:20] if isinstance(ex, dict)
+            ],
+            "text": logic.cohort_text(self.coordinator.cohort, state.lang if state else None),
+        }
+
+
+class WorkoutDurationSensor(_Base):
+    """Minutes into the session running right now (None outside a session)."""
+
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+    _attr_icon = "mdi:timer-play-outline"
+
+    def __init__(self, coordinator, entry) -> None:
+        super().__init__(coordinator, entry, "workout_duration")
+
+    @property
+    def available(self) -> bool:
+        return self.coordinator.last_update_success
+
+    @property
+    def native_value(self) -> int | None:
+        session = self.coordinator.session
+        if not session:
+            return None
+        return max(0, int((dt_util.utcnow() - session["started_at"]).total_seconds() // 60))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        session = self.coordinator.session or {}
+        return {
+            "active": bool(session),
+            "name": session.get("name"),
+            "source": session.get("source"),
+            "started_at": session["started_at"].isoformat() if session.get("started_at") else None,
+        }
+
+
+# (key, unit, icon) of the sensors every member device gets
+MEMBER_SENSORS = {
+    "member_last_workout": (None, "mdi:calendar-check"),
+    "member_idle_days": (UnitOfTime.DAYS, "mdi:calendar-remove"),
+    "member_week_streak": ("wk", "mdi:fire"),
+    "member_week_workouts": (None, "mdi:dumbbell"),
+    "member_weight": ("weight", "mdi:scale-bathroom"),
+}
+
+
+class MemberSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
+    """One number of one member (trainer view). Unknown where the member does
+    not share that category, unavailable once the connection ended."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator, entry, row: dict[str, Any], key: str) -> None:
+        super().__init__(coordinator)
+        self._member_id = str(row["member"]["id"])
+        name = row["member"].get("name")
+        self._key = key
+        unit, icon = MEMBER_SENSORS[key]
+        self._attr_translation_key = key
+        self._attr_icon = icon
+        self._attr_unique_id = f"{entry.entry_id}_member_{self._member_id}_{key}"
+        self._attr_device_info = member_device_info(entry, self._member_id, name)
+        self.entity_id = suggested_member_entity_id(entry, "sensor", name, key)
+        if key == "member_last_workout":
+            self._attr_device_class = SensorDeviceClass.DATE
+        elif key == "member_weight":
+            self._attr_device_class = SensorDeviceClass.WEIGHT
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        elif unit:
+            self._attr_native_unit_of_measurement = unit
+
+    @property
+    def _summary(self) -> dict[str, Any] | None:
+        row = self.coordinator.member(self._member_id)
+        summary = (row or {}).get("summary")
+        return summary if isinstance(summary, dict) else None
+
+    @property
+    def available(self) -> bool:
+        return self.coordinator.last_update_success and self.coordinator.member(self._member_id) is not None
+
+    @property
+    def native_unit_of_measurement(self) -> str | None:
+        if self._key == "member_weight":
+            return UnitOfMass.POUNDS if (self._summary or {}).get("unit") == "lb" else UnitOfMass.KILOGRAMS
+        return super().native_unit_of_measurement
+
+    @property
+    def native_value(self) -> Any:
+        s = self._summary or {}
+        if self._key == "member_last_workout":
+            try:
+                return date.fromisoformat(str(s.get("lastWorkout"))[:10]) if s.get("lastWorkout") else None
+            except ValueError:
+                return None
+        if self._key == "member_idle_days":
+            return s.get("idleDays") if isinstance(s.get("idleDays"), int) else None
+        if self._key == "member_week_streak":
+            return s.get("streak") if isinstance(s.get("streak"), int) else None
+        if self._key == "member_week_workouts":
+            week = s.get("week") if isinstance(s.get("week"), dict) else {}
+            return week.get("done") if isinstance(week.get("done"), int) else None
+        if self._key == "member_weight":
+            weight = s.get("weight") if isinstance(s.get("weight"), dict) else {}
+            return weight.get("last") if isinstance(weight.get("last"), (int, float)) else None
+        return None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        row = self.coordinator.member(self._member_id) or {}
+        s = self._summary or {}
+        if self._key == "member_week_workouts":
+            week = s.get("week") if isinstance(s.get("week"), dict) else {}
+            return {"planned": week.get("planned"), "per_week_4w": s.get("perWeek")}
+        if self._key == "member_weight":
+            weight = s.get("weight") if isinstance(s.get("weight"), dict) else {}
+            return {"date": weight.get("d"), "change": weight.get("delta"), "change_days": weight.get("days")}
+        if self._key == "member_last_workout":
+            return {
+                "shares": s.get("shares"),
+                "paused": row.get("paused"),
+                "gym": (row.get("gym") or {}).get("name") if isinstance(row.get("gym"), dict) else None,
+            }
+        return {}
