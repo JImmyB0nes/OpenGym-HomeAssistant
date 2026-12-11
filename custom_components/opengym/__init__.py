@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import json
+from collections import deque
 import logging
 import time
 from collections.abc import Callable
@@ -155,6 +156,8 @@ class OpenGymRuntime:
         self.entry = entry
         self.client = OpenGymApiClient(hass, entry.data[CONF_URL], entry.data.get(CONF_TOKEN))
         self.coordinator = OpenGymDataCoordinator(hass, entry, self.client)
+        # delivery ids already handled (retries carry the same id)
+        self._seen_deliveries: deque[str] = deque(maxlen=200)
 
     async def async_setup(self) -> None:
         """Do an initial poll, then register the webhook route.
@@ -227,6 +230,9 @@ class OpenGymRuntime:
         except (UnicodeDecodeError, json.JSONDecodeError):
             _LOGGER.warning("openGym webhook: invalid body, ignoring")
             return
+        if not isinstance(payload, dict):
+            _LOGGER.warning("openGym webhook: body is not a JSON object, ignoring")
+            return
 
         secret = self.entry.data.get(CONF_SECRET) or ""
         if secret and not verify_signature(
@@ -244,12 +250,23 @@ class OpenGymRuntime:
             _LOGGER.debug("openGym webhook: ignoring unknown type %s", event_type)
             return
 
+        # openGym delivers "at least once" and retries with the same delivery
+        # id: one delivery must trigger automations, logbook and the event
+        # entity only once.
+        delivery_id = payload.get("id")
+        if isinstance(delivery_id, (str, int)) and str(delivery_id):
+            if str(delivery_id) in self._seen_deliveries:
+                _LOGGER.debug("openGym webhook: duplicate delivery %s, ignoring", delivery_id)
+                return
+            self._seen_deliveries.append(str(delivery_id))
+
+        data = payload.get("data")
         event: dict[str, Any] = {
-            ATTR_EVENT_ID: payload.get("id"),
+            ATTR_EVENT_ID: delivery_id,
             ATTR_EVENT_TYPE: event_type,
             "created_at": payload.get("createdAt"),
             "test": bool(payload.get("test")),
-            "data": payload.get("data", {}),
+            "data": data if isinstance(data, dict) else {},
             "entry_id": self.entry.entry_id,
         }
         self.hass.bus.async_fire(EVENT_TYPES[event_type], event)

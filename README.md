@@ -281,7 +281,7 @@ The integration ships four cards (`custom:opengym-muscle-card`, `custom:opengym-
   lovelace:
     mode: yaml
     resources:
-      - url: /opengym/opengym-muscle-card.js?v=0.12.0
+      - url: /opengym/opengym-muscle-card.js?v=0.12.1
         type: module
   ```
 
@@ -405,6 +405,7 @@ The Coach needs a few seconds to think. If it takes longer than about 25 seconds
 <summary>How it works, customising, switching it off</summary>
 
 - The integration writes its sentences to `config/custom_sentences/de/opengym.yaml` and `config/custom_sentences/en/opengym.yaml` and reloads the conversation agent — nothing to set up.
+- Every variant of German and English the conversation agent knows (e.g. Swiss German `de-CH`) gets its own copy, because the agent reads the folder of the variant it picked.
 - **Your own wording:** edit the files and **delete their first line** (`# managed-by: opengym`). From then on the integration never touches them again. Otherwise they are refreshed on updates.
 - **Off:** integration **options → Voice commands (Assist)**. Switching it off removes the files again (only unedited ones).
 - With several openGym profiles, voice uses the first one.
@@ -850,7 +851,7 @@ Via the integration's **options**: polling interval (default 15 min), fast check
 - The **webhook URL is the secret** — it is unique, long and unguessable.
 - With a stored **signing secret** the integration verifies every call: `X-OpenGym-Signature` as HMAC-SHA256 over `t=<timestamp>.<body>`, 5-minute window, compared timing-safe. Non-matching deliveries are discarded.
 - **No passwords:** access runs via a pairing code, the token is renewed automatically.
-- openGym delivers via **HTTPS** only, or `http://` into the LAN if `INTEGRATIONS_ALLOW_LAN=1` is set. Deliveries come "at least once"; you can detect duplicates by `event_id`.
+- openGym delivers via **HTTPS** only, or `http://` into the LAN if `INTEGRATIONS_ALLOW_LAN=1` is set. Deliveries come "at least once"; retries of the same delivery (same `event_id`) are recognised and fire only once.
 </details>
 
 ## 🧑‍💻 Development
