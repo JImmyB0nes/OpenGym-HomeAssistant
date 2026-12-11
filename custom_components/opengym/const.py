@@ -94,6 +94,8 @@ DEFAULT_COACH_AUTO_DEBRIEF = False
 COACH_WAIT_DEFAULT = 60
 COACH_WAIT_VOICE = 25
 COACH_POLL_SECONDS = 2
+# A job openGym never finishes (Coach restarted, job lost) is given up after this
+COACH_JOB_TIMEOUT = 15 * 60
 
 # Muscle groups from openGym's exercise-muscle map (primaries vocabulary).
 MUSCLES: Final[dict[str, str]] = {

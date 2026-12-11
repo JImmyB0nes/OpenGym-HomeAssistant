@@ -712,16 +712,25 @@ def _fmt_num(value: Any, lang: str) -> str:
     return text
 
 
+def _list(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else []
+
+
+def _obj(value: Any) -> dict[str, Any]:
+    """A payload field that should be an object; anything else reads as empty."""
+    return value if isinstance(value, dict) else {}
+
+
 def logbook_message(event_type: str, event_data: dict[str, Any] | None, lang: str | None = "en") -> str:
     """One logbook line for an openGym webhook event (payload v1, docs/INTEGRATIONS.md)."""
     t = _LOGBOOK_TEXT[_lang(lang)]
     lang = _lang(lang)
-    data = (event_data or {}).get("data") or {}
+    data = _obj(_obj(event_data).get("data"))
     suffix = t["test"] if (event_data or {}).get("test") else ""
     if event_type == "workout.finished":
-        workout = data.get("workout") or {}
+        workout = _obj(data.get("workout"))
         name = workout.get("name") or t["workout"]
-        totals = workout.get("totals") or {}
+        totals = _obj(workout.get("totals"))
         unit = workout.get("unit") or "kg"
         stats = []
         if isinstance(totals.get("volume"), (int, float)) and totals["volume"] > 0:
@@ -735,7 +744,7 @@ def logbook_message(event_type: str, event_data: dict[str, Any] | None, lang: st
     if event_type == "workout.pr":
         unit = data.get("unit") or "kg"
         parts = []
-        for record in data.get("records") or []:
+        for record in _list(data.get("records")):
             if not isinstance(record, dict):
                 continue
             label = str(record.get("name") or record.get("id") or "?")
@@ -745,11 +754,11 @@ def logbook_message(event_type: str, event_data: dict[str, Any] | None, lang: st
                     label += f" × {int(record['reps'])}"
             parts.append(label)
         if not parts:
-            parts.append(str((data.get("workout") or {}).get("name") or t["workout"]))
+            parts.append(str(_obj(data.get("workout")).get("name") or t["workout"]))
         key = "pr_one" if len(parts) == 1 else "pr_many"
         return t[key].format(n=len(parts), records=", ".join(parts[:5])) + suffix
     if event_type == "weighin.logged":
-        weighin = data.get("weighin") or {}
+        weighin = _obj(data.get("weighin"))
         return t["weighin"].format(
             weight=_fmt_num(weighin.get("weight"), lang), unit=weighin.get("unit") or "kg"
         ) + suffix
@@ -968,29 +977,29 @@ def coach_notification(kind: str, result: dict[str, Any], lang: str | None) -> t
 
 def event_attributes(og_type: str, event_data: dict[str, Any] | None) -> dict[str, Any]:
     """Flat, automation-friendly attributes for an openGym event (payload v1)."""
-    ev = event_data or {}
-    data = ev.get("data") or {}
+    ev = _obj(event_data)
+    data = _obj(ev.get("data"))
     out: dict[str, Any] = {"test": bool(ev.get("test"))}
     if og_type == "workout.finished":
-        w = data.get("workout") or {}
-        totals = w.get("totals") or {}
+        w = _obj(data.get("workout"))
+        totals = _obj(w.get("totals"))
         out.update({
             "name": w.get("name"), "date": w.get("date"), "duration_min": w.get("durationMin"),
             "volume": totals.get("volume"), "sets": totals.get("sets"), "reps": totals.get("reps"),
             "exercises": totals.get("exercises"), "unit": w.get("unit"),
-            "records": [r.get("name") for r in (w.get("records") or []) if isinstance(r, dict)][:20],
+            "records": [r.get("name") for r in _list(w.get("records")) if isinstance(r, dict)][:20],
         })
     elif og_type == "workout.pr":
-        w = data.get("workout") or {}
+        w = _obj(data.get("workout"))
         out.update({
             "workout": w.get("name"), "date": w.get("date"), "unit": data.get("unit"),
             "records": [
                 {"name": r.get("name"), "weight": r.get("weight"), "reps": r.get("reps")}
-                for r in (data.get("records") or []) if isinstance(r, dict)
+                for r in _list(data.get("records")) if isinstance(r, dict)
             ][:20],
         })
     elif og_type == "weighin.logged":
-        b = data.get("weighin") or {}
+        b = _obj(data.get("weighin"))
         out.update({"weight": b.get("weight"), "unit": b.get("unit"), "date": b.get("date")})
     return out
 

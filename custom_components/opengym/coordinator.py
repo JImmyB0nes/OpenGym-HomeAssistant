@@ -25,6 +25,7 @@ from .api import (
     OpenGymUnauthorizedError,
 )
 from .const import (
+    COACH_JOB_TIMEOUT,
     COACH_POLL_SECONDS,
     CONF_COACH_AUTO_DEBRIEF,
     CONF_IMPORT_STATISTICS,
@@ -260,7 +261,9 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
             raise OpenGymError("the Coach queued no job")
         self.coach_enabled = True
         self.coach_results.pop(job_id, None)  # never hand out a stale result for a reused id
-        self.coach_jobs[job_id] = {"kind": kind, "question": question, "notify": notify}
+        self.coach_jobs[job_id] = {
+            "kind": kind, "question": question, "notify": notify, "started": dt_util.utcnow(),
+        }
         # make the fast tick follow the job even before the next status poll
         self.coach = {**(self.coach or {}), "job": {"id": job_id, "kind": kind, "state": "queued"}}
         self.async_update_listeners()
@@ -290,6 +293,7 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
 
     async def _async_collect_coach_results(self) -> None:
         """Pick up answers/debriefs (and failures) of the jobs HA started."""
+        self._expire_coach_jobs()
         status = self.coach or {}
         pending = status.get("pending") or {}
         pid = str(pending.get("id") or "")
@@ -327,6 +331,22 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
             # failures go out on the same bus event, with status "failed"
             self._coach_done(
                 lid, job, result, EVENT_COACH_ANSWER if job["kind"] == "ask" else EVENT_COACH_DEBRIEF
+            )
+
+    @callback
+    def _expire_coach_jobs(self) -> None:
+        """Give up on jobs openGym never finished, so polling stops."""
+        now = dt_util.utcnow()
+        for job_id, job in list(self.coach_jobs.items()):
+            if (now - job["started"]).total_seconds() < COACH_JOB_TIMEOUT:
+                continue
+            del self.coach_jobs[job_id]
+            result = {
+                "status": "failed", "job_id": job_id, "kind": job["kind"],
+                "question": job.get("question"), "error": "timeout",
+            }
+            self._coach_done(
+                job_id, job, result, EVENT_COACH_ANSWER if job["kind"] == "ask" else EVENT_COACH_DEBRIEF
             )
 
     @callback
@@ -474,6 +494,8 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
             await self._async_update_presence()
             changed |= old != self.presence
         changed |= await self._async_update_watch()
+        if self.coach_jobs:
+            self._expire_coach_jobs()  # also when status polls keep failing
         if self.coach_enabled and ((self.coach or {}).get("job") or self.coach_jobs):
             old_coach = self.coach
             await self._async_update_coach()

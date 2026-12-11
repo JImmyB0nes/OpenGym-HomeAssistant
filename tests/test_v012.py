@@ -105,3 +105,15 @@ class CoachResults(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MalformedPayloads(unittest.TestCase):
+    """0.12.1: webhook fields of the wrong type never crash logbook or event entities."""
+
+    def test_wrong_types(self):
+        for data in ({"workout": "x"}, {"workout": {"totals": [1], "records": "x"}}, {"records": {"a": 1}},
+                     {"weighin": 5}, [], "x", None):
+            ev = {"data": data}
+            for og_type in ("workout.finished", "workout.pr", "weighin.logged"):
+                logic.event_attributes(og_type, ev)
+                self.assertIsInstance(logic.logbook_message(og_type, ev, "de"), str)

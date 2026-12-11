@@ -22,28 +22,46 @@ FILE_NAME = "opengym.yaml"
 MARKER = "# managed-by: opengym"
 
 
+def _variants() -> dict[str, str]:
+    """Folder -> our sentence file. The agent reads custom sentences from the
+    folder of the language *variant* it picked (e.g. `de-CH` for Swiss
+    German), so every variant of German and English gets its own copy."""
+    out = {lang: lang for lang in LANGUAGES}
+    try:
+        from home_assistant_intents import get_languages
+
+        for variant in get_languages():
+            base = variant.split("-")[0].split("_")[0]
+            if base in LANGUAGES:
+                out.setdefault(variant, base)
+    except Exception:  # noqa: BLE001 - optional package / API change: base folders only
+        pass
+    return out
+
+
 def _install(config_dir: Path) -> list[str]:
-    """Write/refresh the sentence files; returns the languages changed."""
+    """Write/refresh the sentence files; returns the language folders changed."""
     changed = []
-    for lang in LANGUAGES:
+    for folder, lang in _variants().items():
         source = SOURCE_DIR / f"{lang}.yaml"
         if not source.exists():
             continue
-        content = f"{MARKER} (delete this line to keep your own edits)\n" + source.read_text("utf-8")
-        target = config_dir / "custom_sentences" / lang / FILE_NAME
+        text = source.read_text("utf-8").replace(f'language: "{lang}"', f'language: "{folder}"', 1)
+        content = f"{MARKER} (delete this line to keep your own edits)\n" + text
+        target = config_dir / "custom_sentences" / folder / FILE_NAME
         if target.exists():
             current = target.read_text("utf-8")
             if not current.startswith(MARKER) or current == content:
                 continue
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, "utf-8")
-        changed.append(lang)
+        changed.append(folder)
     return changed
 
 
 def _remove(config_dir: Path) -> None:
-    for lang in LANGUAGES:
-        target = config_dir / "custom_sentences" / lang / FILE_NAME
+    for folder in _variants():
+        target = config_dir / "custom_sentences" / folder / FILE_NAME
         if target.exists() and target.read_text("utf-8").startswith(MARKER):
             target.unlink()
 
