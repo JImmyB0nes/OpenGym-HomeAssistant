@@ -311,7 +311,8 @@ class TrainingNowSensor(CoordinatorEntity[OpenGymDataCoordinator], BinarySensorE
 
     @property
     def available(self) -> bool:
-        return self.coordinator.last_update_success
+        # admin rights gone / watch unpaired: unavailable now, removed at the next start
+        return self.coordinator.last_update_success and self.coordinator.session_trackable
 
     @property
     def is_on(self) -> bool:

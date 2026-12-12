@@ -789,7 +789,8 @@ class WorkoutDurationSensor(_Base):
 
     @property
     def available(self) -> bool:
-        return self.coordinator.last_update_success
+        # admin rights gone / watch unpaired: unavailable now, removed at the next start
+        return self.coordinator.last_update_success and self.coordinator.session_trackable
 
     @property
     def native_value(self) -> int | None:

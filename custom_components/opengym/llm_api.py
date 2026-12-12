@@ -19,7 +19,7 @@ from homeassistant.helpers import llm
 from homeassistant.util import dt as dt_util
 
 from . import logic
-from .const import DOMAIN, MUSCLE_TARGETS
+from .const import DOMAIN, MAP_SLUGS, MUSCLE_TARGETS
 
 API_ID = DOMAIN
 API_PROMPT = (
@@ -182,14 +182,14 @@ class ExerciseProgressTool(_OpenGymTool):
         if not matches:
             known = sorted(sessions, key=lambda k: -sessions[k])[:25]
             return {"error": f"no trained exercise matches '{query}'",
-                    "trained_exercises": [names[k]["en"] for k in known]}
+                    "trained_exercises": [state.exercise_name(k, state.lang) for k in known]}
         ex_id = max(matches, key=lambda k: sessions[k])
         since = today - timedelta(days=int(args.get("days", 365)))
         series = [(d, v) for d, v in state.exercise_1rm_series(ex_id) if d >= since]
         all_time = state.exercise_1rm_series(ex_id)
         return {
             "exercise": state.exercise_name(ex_id, state.lang),
-            "other_matches": [names[k]["en"] for k in matches if k != ex_id][:5],
+            "other_matches": [state.exercise_name(k, state.lang) for k in matches if k != ex_id][:5],
             "unit": state.unit,
             "sessions": sessions[ex_id],
             "best_ever": max((v for _, v in all_time), default=None),
@@ -202,8 +202,8 @@ class ExerciseProgressTool(_OpenGymTool):
 class MuscleStatusTool(_OpenGymTool):
     name = "opengym_muscle_status"
     description = (
-        "Per main muscle group: working sets this week against the weekly target, recovery "
-        "(ready/recovering/fatigued) and when it was last trained."
+        "Per muscle: working sets this week against the weekly target (null where openGym "
+        "sets none, e.g. forearms), recovery (ready/recovering/fatigued) and when it was last trained."
     )
 
     def _run(self, state, coordinator, args, today) -> dict:
@@ -211,16 +211,19 @@ class MuscleStatusTool(_OpenGymTool):
         targets = state.muscle_targets()
         fatigue = state.fatigue(today)
         last = state.muscle_last_days(today)
-        return {"muscles": [
-            {
-                "muscle": logic.MUSCLE_NAMES["en"].get(m, m),
+        # every muscle of openGym's map, so the rows add up to the week's sets;
+        # the ones without a weekly target (forearms, obliques...) carry null
+        rows = []
+        for m in MAP_SLUGS:
+            target = targets.get(m) if m in targets or m in MUSCLE_TARGETS else None
+            rows.append({
+                "muscle": logic.MUSCLE_NAMES["en"].get(m, m.replace("-", " ")),
                 "sets_this_week": round(week.get(m, 0.0), 1),
-                "weekly_target": list(targets.get(m, default)),
+                "weekly_target": list(target) if target else None,
                 "recovery": state.fatigue_state(fatigue.get(m, 0.0)),
                 "last_trained": last.get(m),
-            }
-            for m, default in MUSCLE_TARGETS.items()
-        ]}
+            })
+        return {"muscles": rows}
 
 
 class BodyWeightTool(_OpenGymTool):
