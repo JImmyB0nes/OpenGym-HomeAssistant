@@ -381,7 +381,10 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
             if current is not None:
                 result["current"] = current
                 result["delta"] = round(current - goal, 1)
-                result["at_or_below_goal"] = current <= goal
+                result["at_or_below_goal"] = current <= goal  # kept for old automations
+                # like openGym: reached within 0.05, else "gain" or "lose"
+                result["status"] = logic.goal_status(current, goal)
+                result["reached"] = result["status"] == "reached"
             return result
         if self._kind == "prs":
             pr_map = state.pr_map()

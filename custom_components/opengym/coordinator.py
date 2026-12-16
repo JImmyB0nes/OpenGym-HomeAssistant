@@ -95,6 +95,8 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
         self.import_statistics = bool(
             entry.options.get(CONF_IMPORT_STATISTICS, DEFAULT_IMPORT_STATISTICS)
         )
+        # statistic ids imported in this run (cleared before the next import)
+        self._stats_ids: set[str] = set()
         # history fingerprint last fed to the recorder (None = never)
         self._stats_digest: str | None = None
         # (8) coach
@@ -176,6 +178,7 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
         await self._async_update_presence()
         snapshot = OpenGymState(state)
         snapshot.lang = getattr(self.hass.config, "language", None) or "en"
+        snapshot.clock = lambda: dt_util.now().replace(tzinfo=None)
         await self._async_update_extras()
         self._update_session()
         self._maybe_auto_debrief(snapshot)
@@ -185,12 +188,14 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
             # moved (a rev bump from settings or a plan edit alone is not worth
             # re-feeding the whole series into the recorder)
             self._stats_digest = digest
-            self.hass.async_create_task(
-                async_import_statistics(
-                    self.hass, self.entry.entry_id, self.entry.title or "openGym", snapshot
-                ),
-                name="openGym statistics import",
-            )
+
+            async def _import(snapshot: OpenGymState = snapshot) -> None:
+                self._stats_ids = await async_import_statistics(
+                    self.hass, self.entry.entry_id, self.entry.title or "openGym",
+                    snapshot, self._stats_ids,
+                )
+
+            self.hass.async_create_task(_import(), name="openGym statistics import")
         return snapshot
 
     def _ok(self) -> None:
@@ -207,6 +212,7 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
                 self.uid = str((me.get("user") or {}).get("id"))
             except OpenGymError:
                 return
+            self._persist_token()
         if self.is_admin is False:
             self.presence = None
             return
@@ -221,6 +227,16 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
         self.is_admin = True
         row = next((u for u in users if str(u.get("id")) == self.uid), None)
         self.presence = (row or {}).get("live")
+
+    @callback
+    def _persist_token(self) -> None:
+        """openGym may hand back a renewed token at /api/me: keep it in the
+        entry, or the next start would sign in with the old one."""
+        token = self.client.token
+        if token and self.entry.data.get("token") != token:
+            self.hass.config_entries.async_update_entry(
+                self.entry, data={**self.entry.data, "token": token}
+            )
 
     async def _async_update_extras(self) -> None:
         """Nudge-check, Coach, watch and integrations; each one optional."""

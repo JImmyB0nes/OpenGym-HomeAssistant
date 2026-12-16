@@ -158,6 +158,8 @@ class OpenGymRuntime:
         self.entry = entry
         self.client = OpenGymApiClient(hass, entry.data[CONF_URL], entry.data.get(CONF_TOKEN))
         self.coordinator = OpenGymDataCoordinator(hass, entry, self.client)
+        # options this runtime was built with (the update listener compares)
+        self.options: dict[str, Any] = dict(entry.options)
         # delivery ids already handled (retries carry the same id)
         self._seen_deliveries: deque[str] = deque(maxlen=200)
 
@@ -424,8 +426,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="no_webhook_connection"
             )
+        # this entry's own connection (another HA or hook may come first in the list)
+        ours = logic.our_connections(webhook_conns, entry.data.get(CONF_WEBHOOK_ID))
+        if not ours:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="no_webhook_connection"
+            )
         result = await runtime.client.test_event(
-            webhook_conns[0]["id"], call.data.get("event_type", "workout.finished")
+            ours[0]["id"], call.data.get("event_type", "workout.finished")
         )
         _LOGGER.info("openGym test event: %s", result)
 
@@ -742,7 +750,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenGymConfigEntry) -> b
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: OpenGymConfigEntry) -> None:
-    """Reload when options (poll interval) changed."""
+    """Reload when the options changed — not for data-only updates such as a
+    renewed token, which the running entry already uses."""
+    runtime = getattr(entry, "runtime_data", None)
+    if runtime is not None and dict(entry.options) == runtime.options:
+        return
     await hass.config_entries.async_reload(entry.entry_id)
 
 

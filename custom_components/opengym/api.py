@@ -117,6 +117,12 @@ class OpenGymApiClient:
                     )
                 if resp.content_type and "json" in resp.content_type:
                     return await resp.json()
+                if method == "GET":
+                    # a proxy/login page answering 200 must never read as "empty profile"
+                    raise OpenGymConnectionError(
+                        f"{method} {path}: expected JSON, got {resp.content_type or 'no content type'}",
+                        status=resp.status,
+                    )
                 return {}
         except (aiohttp.ClientError, TimeoutError) as err:
             # aiohttp raises a bare TimeoutError on ClientTimeout(total=...)
@@ -203,6 +209,8 @@ class OpenGymApiClient:
     async def get_state(self) -> tuple[dict[str, Any] | None, int]:
         """The whole app state and its server revision."""
         data = await self._request("GET", "/api/data")
+        if not isinstance(data, dict) or "state" not in data:
+            raise OpenGymConnectionError("GET /api/data: answer without a state document")
         return data.get("state"), int(data.get("rev", 0))
 
     async def put_state(self, state: dict[str, Any], base_rev: int) -> dict[str, Any]:

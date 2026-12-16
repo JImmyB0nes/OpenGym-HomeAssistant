@@ -63,8 +63,15 @@ class TrainingPlanCalendar(CoordinatorEntity[OpenGymDataCoordinator], CalendarEn
         if state is None:
             return []
         events: list[CalendarEvent] = []
+        # every all-day event that overlaps [start, end) — the calendar trigger
+        # asks for short windows like 00:00-00:15, inside a single day
+        start, end = dt_util.as_local(start), dt_util.as_local(end)
         day = start.date()
-        while day < end.date():
+        while day <= end.date():
+            if not (dt_util.start_of_local_day(day) < end
+                    and dt_util.start_of_local_day(day + timedelta(days=1)) > start):
+                day += timedelta(days=1)
+                continue
             routine = state.routine_for(day)
             if routine:
                 name = routine.get("name") or "Workout"
@@ -123,7 +130,7 @@ class WorkoutHistoryCalendar(CoordinatorEntity[OpenGymDataCoordinator], Calendar
                 d = date.fromisoformat(day[:10])
             except ValueError:
                 continue
-            if not (start.date() <= d < end.date()):
+            if not (start.date() - timedelta(days=1) <= d <= end.date() + timedelta(days=1)):
                 continue
             started, ended = workout.get("start"), workout.get("end")
             s: datetime | date
@@ -139,6 +146,11 @@ class WorkoutHistoryCalendar(CoordinatorEntity[OpenGymDataCoordinator], Calendar
             else:
                 # no times recorded: all-day event
                 s, e = d, d + timedelta(days=1)
+            # keep what overlaps [start, end): timed by its times, all-day by its day
+            span_start = s if isinstance(s, datetime) else dt_util.start_of_local_day(s)
+            span_end = e if isinstance(e, datetime) else dt_util.start_of_local_day(e)
+            if not (span_start < end and span_end > start):
+                continue
             sets = sum(len(e_.get("sets") or []) for e_ in workout.get("entries") or [])
             events.append(
                 CalendarEvent(
