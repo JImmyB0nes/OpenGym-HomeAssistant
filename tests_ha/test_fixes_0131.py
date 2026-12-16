@@ -1,4 +1,3 @@
-"""0.13.1: audit follow-ups — weekly goal across restarts, KI muscle tool, names, session availability."""
 from __future__ import annotations
 
 import pytest
@@ -85,7 +84,6 @@ async def test_session_entities_unavailable_once_untrackable(hass: HomeAssistant
 
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_card_data_not_recorded(recorder_mock, hass: HomeAssistant, aioclient_mock) -> None:
-    """0.13.2: kilobytes of card data stay out of the history database."""
     from homeassistant.components.recorder.history import get_significant_states
     from homeassistant.util import dt as dt_util
     from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done

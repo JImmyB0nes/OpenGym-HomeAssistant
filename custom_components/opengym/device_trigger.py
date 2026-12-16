@@ -1,9 +1,3 @@
-"""Device triggers for the openGym integration.
-
-Lets automations trigger on openGym events from the UI ("When the openGym
-device finishes a workout…") instead of raw event triggers.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -34,7 +28,6 @@ TRIGGER_SCHEMA = DEVICE_TRIGGER_BASE_SCHEMA.extend(
 
 
 def _entry_from_device(hass: HomeAssistant, device_id: str):
-    """Config entry owning this device, or None."""
     device = dr.async_get(hass).async_get(device_id)
     if device is None:
         return None
@@ -49,7 +42,6 @@ def _entry_from_device(hass: HomeAssistant, device_id: str):
 async def async_get_triggers(
     hass: HomeAssistant, device_id: str
 ) -> list[dict[str, Any]]:
-    """List the triggers this openGym device offers."""
     if _entry_from_device(hass, device_id) is None:
         return []
     return [
@@ -66,7 +58,6 @@ async def async_get_triggers(
 async def async_get_trigger_capabilities(
     hass: HomeAssistant, config: ConfigType
 ) -> dict[str, vol.Schema]:
-    """Offer an optional "only real deliveries" filter in the UI."""
     return {
         "extra_fields": vol.Schema(
             {vol.Optional("test", default=False): cv.boolean}
@@ -80,7 +71,6 @@ async def async_attach_trigger(
     action: TriggerActionType,
     trigger_info: TriggerInfo,
 ) -> CALLBACK_TYPE:
-    """Listen for one openGym event type."""
     event_name = TRIGGER_TYPES[config[CONF_TYPE]]
     entry = _entry_from_device(hass, config[CONF_DEVICE_ID])
     only_real = not config.get("test", False)

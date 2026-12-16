@@ -1,9 +1,3 @@
-"""Signature verification for openGym webhooks.
-
-openGym sends `X-OpenGym-Signature: t=<unix seconds>,v1=<hex>` where the hex is
-HMAC-SHA256 over `<t>.<raw body>` with the webhook's signing secret.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -17,7 +11,6 @@ _SIG_RE = re.compile(r"^t=(\d+),v1=([0-9a-f]{64})$")
 
 
 def verify_signature(secret: str, raw_body: bytes, header: str) -> bool:
-    """Return True if the signature header is valid for the raw body."""
     match = _SIG_RE.fullmatch(header or "")
     if not match:
         return False

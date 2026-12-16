@@ -1,12 +1,3 @@
-"""Parsed openGym state document and everything derived from it.
-
-`OpenGymState` wraps one snapshot of `GET /api/data` (workouts, weigh-ins,
-routines, the weekly plan) and computes what the entities and cards show:
-week volume and streaks, muscle coverage, the fatigue model, 1RM estimates
-and progress series. Pure Python, no Home Assistant imports, so it is
-cheap to unit-test.
-"""
-
 from __future__ import annotations
 
 import gzip
@@ -38,11 +29,6 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def _load_exercise_db() -> dict[str, dict[str, Any]]:
-    """openGym's exercise catalogue: id -> {n, de, bp, muscleWeights}.
-
-    Generated from openGym's catalogue by scripts/build_exercise_db.mjs. Drawing
-    ids (EXALIAS) resolve to the exercise they show, like the app does.
-    """
     try:
         with gzip.open(Path(__file__).parent / "exercises.json.gz", "rt", encoding="utf-8") as fh:
             raw = json.load(fh)
@@ -71,8 +57,6 @@ def _day(value: str | None) -> date | None:
 
 
 class OpenGymState:
-    """A parsed snapshot of the user's app state."""
-
     def __init__(self, state: dict[str, Any] | None) -> None:
         self.raw = state or {}
         self.unit: str = self.raw.get("unit", "kg")
@@ -106,7 +90,6 @@ class OpenGymState:
         return len(self.workouts_between(self.week_start(today), today))
 
     def streak(self, today: date) -> int:
-        """Workout days in a row, counting back from today (or yesterday)."""
         days = {_day(w.get("d")) for w in self.workouts}
         days.discard(None)
         if today not in days and (today - timedelta(days=1)) not in days:
@@ -123,7 +106,6 @@ class OpenGymState:
         return self.bodyweight[-1] if self.bodyweight else None
 
     def goal_weight(self) -> float | None:
-        """openGym's goal weight (flat `targetW` setting, also under settings)."""
         settings = self.raw.get("settings") or {}
         for source in (self.raw, settings):
             value = source.get("targetW")
@@ -138,9 +120,6 @@ class OpenGymState:
 
     @staticmethod
     def _set_1rm(s: dict[str, Any]) -> float | None:
-        """Epley estimate of one logged set, the same everywhere (sensor, card,
-        statistics). Warm-ups, sets explicitly not done and empty sets count
-        for nothing."""
         if not isinstance(s, dict) or s.get("warmup") is True or s.get("phase") == "warmup":
             return None
         if s.get("done") is False:
@@ -157,7 +136,6 @@ class OpenGymState:
         return w * (1 + reps / EPLEY_K)
 
     def best_1rm(self) -> dict[str, float]:
-        """Epley 1RM estimate per exercise id, best set wins."""
         best: dict[str, float] = {}
         for workout in self.workouts:
             for entry in workout.get("entries") or []:
@@ -174,7 +152,6 @@ class OpenGymState:
         return len(self.raw.get("customEx") or [])
 
     def pr_map(self) -> dict[str, dict[str, Any]]:
-        """Best logged weight per exercise (openGym's `exWeights`)."""
         out: dict[str, dict[str, Any]] = {}
         for ex_id, info in (self.raw.get("exWeights") or {}).items():
             if isinstance(info, dict) and isinstance(info.get("w"), (int, float)):
@@ -185,7 +162,6 @@ class OpenGymState:
         return out
 
     def last_workout_hr(self) -> dict[str, float] | None:
-        """Average/max heart rate of the last workout, if any set carried one."""
         w = self.last_workout()
         if not w:
             return None
@@ -212,7 +188,6 @@ class OpenGymState:
         return logic.weight_trend(self.bodyweight, points)
 
     def rest_seconds(self) -> float | None:
-        """The app's default rest-timer seconds (`restSec`)."""
         for source in (self.raw, self.raw.get("settings") or {}):
             value = source.get("restSec")
             if isinstance(value, (int, float)) and value > 0:
@@ -226,8 +201,6 @@ class OpenGymState:
         return None
 
     def _info(self, ex_id: Any, entry: dict[str, Any] | None = None) -> dict[str, Any] | None:
-        """Muscle info for an exercise: catalogue, then custom exercise, then a
-        snapshot the history entry carries (deleted custom exercises)."""
         key = str(ex_id)
         if (info := _MUSCLE_MAP.get(key)) is not None:
             return info
@@ -240,8 +213,6 @@ class OpenGymState:
         return None
 
     def exercise_name(self, ex_id: Any, lang: str = "en", entry: dict[str, Any] | None = None) -> str:
-        """Display name as openGym shows it: custom name, else the catalogue
-        title in the language (German pack where it has one, else English)."""
         key = str(ex_id)
         custom = self._custom(key)
         if custom and custom.get("n"):
@@ -260,12 +231,10 @@ class OpenGymState:
         return {"en": self.exercise_name(ex_id, "en", entry), "de": self.exercise_name(ex_id, "de", entry)}
 
     def week_streak(self, today: date) -> dict[str, Any]:
-        """openGym's week streak (weeks in a row with a workout, freezes)."""
         days = [d for w in self.workouts if (d := _day(w.get("d")))]
         return logic.week_streak(days, today, 6 if self.sunday_first else 0)
 
     def next_workout(self, today: date) -> dict[str, Any] | None:
-        """The next planned session with its exercises, for the next-workout card."""
         nxt = self.next_session(today)
         if not nxt:
             return None
@@ -321,7 +290,6 @@ class OpenGymState:
         return self.routines.get(str(planned))
 
     def next_session(self, today: date) -> tuple[dict[str, Any], date] | None:
-        """First planned routine from today on, up to 14 days out."""
         for offset in range(15):
             day = today + timedelta(days=offset)
             if routine := self.routine_for(day):
@@ -331,7 +299,6 @@ class OpenGymState:
 
     @staticmethod
     def _entry_muscles(info: dict[str, Any]) -> dict[str, float]:
-        """Muscle -> weight for one exercise map entry (primaries 1.0, secondaries 0.4)."""
         weights = info.get("muscleWeights")
         if isinstance(weights, dict):
             return {m: float(w) for m, w in weights.items() if isinstance(w, (int, float)) and w > 0}
@@ -342,7 +309,6 @@ class OpenGymState:
 
     @staticmethod
     def _working_sets(sets: list[dict[str, Any]] | None) -> int:
-        """Sets actually ticked off, warm-ups left out (openGym's counting)."""
         n = 0
         for s in sets or []:
             if s.get("warmup") is True or s.get("phase") == "warmup":
@@ -359,7 +325,6 @@ class OpenGymState:
 
     @property
     def sunday_first(self) -> bool:
-        """openGym's `weekStart` setting: 0 = the week starts on Sunday."""
         week_start = self.raw.get("weekStart")
         if week_start is None:
             week_start = (self.raw.get("settings") or {}).get("weekStart")
@@ -371,12 +336,6 @@ class OpenGymState:
         return today - timedelta(days=today.weekday())
 
     def week_sets(self, today: date, week_offset: int = 0) -> dict[str, float]:
-        """Effective working sets per muscle for a calendar week.
-
-        A set credits each primary muscle with 1.0 and each supporting muscle
-        with 0.4 — the same weighting openGym's own muscle map uses.
-        `week_offset` -1 is the previous week, 0 the current one.
-        """
         monday = self.week_start(today) + timedelta(weeks=week_offset)
         end = monday + timedelta(days=6)
         load: dict[str, float] = {}
@@ -394,17 +353,9 @@ class OpenGymState:
 
     @staticmethod
     def _tracked_slugs(muscle: str) -> set[str]:
-        """openGym's slugs that make up one of our entity muscle groups."""
         return {muscle} | {s for s, canon in _CANON.items() if canon == muscle}
 
     def tracked_week_sets(self, today: date, week_offset: int = 0) -> dict[str, float]:
-        """`week_sets` folded onto the 14 groups the entities track.
-
-        openGym's map also carries `serratus`, `obliques`, `hip-flexors` and
-        `tibialis`; those have no `weekly_sets_*` entity of their own, so the
-        balance total must not count them — otherwise the sum of the sensors
-        and the balance state drift apart (fixed in 0.11.4).
-        """
         raw = self.week_sets(today, week_offset)
         return {
             muscle: round(sum(raw.get(s, 0) for s in self._tracked_slugs(muscle)), 4)
@@ -412,7 +363,6 @@ class OpenGymState:
         }
 
     def muscle_last_days(self, today: date) -> dict[str, str | None]:
-        """ISO date each muscle was last trained (primaries + weighted secondaries)."""
         last: dict[str, date] = {}
         for workout in reversed(self.workouts):
             day = _day(workout.get("d"))
@@ -429,7 +379,6 @@ class OpenGymState:
         return {m: (d.isoformat() if (d := last.get(m)) else None) for m in MAP_SLUGS}
 
     def muscle_targets(self) -> dict[str, tuple[int, int]]:
-        """Weekly [low, high] set ranges: openGym defaults, user overrides win."""
         out = dict(MUSCLE_TARGETS)
         raw = self.raw.get("muscleTargets") or {}
         for slug, pair in raw.items():
@@ -443,7 +392,6 @@ class OpenGymState:
         return out
 
     def best_muscle_1rm(self) -> dict[str, float]:
-        """Best Epley 1RM estimate per muscle (primary credit only)."""
         best: dict[str, float] = {}
         for workout in self.workouts:
             for entry in workout.get("entries") or []:
@@ -460,8 +408,6 @@ class OpenGymState:
         return best
 
     def muscle_days(self, today: date) -> dict[str, int]:
-        """Days since each muscle group was last trained (primaries + weighted
-        secondaries). Muscles never trained get 999."""
         last: dict[str, date] = {}
         for workout in reversed(self.workouts):
             day = _day(workout.get("d"))
@@ -484,7 +430,6 @@ class OpenGymState:
     def _muscle_set_events(
         self, since: date, until: date
     ) -> dict[str, list[tuple[date, float]]]:
-        """Per muscle: (day, weighted sets) events of every session in range."""
         events: dict[str, list[tuple[date, float]]] = {}
         for workout in self.workouts_between(since, until):
             day = _day(workout.get("d"))
@@ -503,11 +448,6 @@ class OpenGymState:
         return events
 
     def fatigue(self, today: date) -> dict[str, float]:
-        """Remaining fatigue stimulus per muscle, 0.0–1.0+.
-
-        A muscle's stimulus is the sum of its per-session doses (each capped
-        and weighted), each decayed by `0.5 ** (age / half_life)`.
-        """
         since = today - timedelta(days=FATIGUE_SCAN_DAYS)
         now = datetime.combine(today, time.max)
         if self.clock is not None:
@@ -533,11 +473,6 @@ class OpenGymState:
         return "fatigued"
 
     def planned_muscles(self, today: date) -> dict[str, float]:
-        """Set-weighted muscle load the *next* planned session would bring.
-
-        Lets the card paint the plan ("what would this session hit") over the
-        body map without any workout history.
-        """
         nxt = self.next_session(today)
         if not nxt:
             return {}
@@ -555,11 +490,6 @@ class OpenGymState:
         return load
 
     def day_view(self, today: date, days: int = 14) -> list[dict[str, Any]]:
-        """Per-day plan vs. reality for the week card: planned routine or done workout.
-
-        Starts at this week's Monday so past days of the week show what was
-        actually lifted; later days show the plan.
-        """
         done: dict[str, dict[str, Any]] = {}
         for workout in self.workouts:
             day = _day(workout.get("d"))
@@ -592,7 +522,6 @@ class OpenGymState:
         return out
 
     def planned_week(self, today: date, days: int = 7) -> list[dict[str, Any]]:
-        """Per-day plan for this calendar week: routine name/emoji or rest."""
         out = []
         for offset in range(days):
             day = self.week_start(today) + timedelta(days=offset)
@@ -610,7 +539,6 @@ class OpenGymState:
         return out
 
     def week_history(self, today: date, weeks: int = 12) -> list[dict[str, Any]]:
-        """Per-week summary for the streak heatmap: date, sets, workouts, volume."""
         out = []
         for offset in range(weeks - 1, -1, -1):
             monday = self.week_start(today) - timedelta(weeks=offset)
@@ -630,7 +558,6 @@ class OpenGymState:
         return out
 
     def muscle_trends(self, today: date, weeks: int = 12) -> dict[str, list[float | None]]:
-        """Best 1RM per muscle over the last `weeks` weekly windows (None = no data)."""
         best: dict[str, list[float | None]] = {}
         for muscle in MAP_SLUGS:
             best[muscle] = []
@@ -655,7 +582,6 @@ class OpenGymState:
         return best
 
     def muscle_detail(self, muscle: str, today: date) -> dict[str, Any]:
-        """Everything one muscle row/detail panel needs, from the state doc."""
         week = self.week_sets(today)
         trends = self.muscle_trends(today)
         last = self.muscle_last_days(today)
@@ -692,7 +618,6 @@ class OpenGymState:
 
 
     def daily_weights(self) -> list[tuple[date, float]]:
-        """One body-weight value per day (the day's last weigh-in)."""
         out: dict[date, float] = {}
         for b in self.bodyweight:
             day, w = _day(b.get("d")), b.get("w")
@@ -701,11 +626,6 @@ class OpenGymState:
         return sorted(out.items())
 
     def history_digest(self) -> str:
-        """Fingerprint of everything the statistics import feeds the recorder.
-
-        A rev bump from settings or a plan edit alone must not re-import the
-        whole history; only weigh-ins and workout history are hashed here.
-        """
         h = hashlib.sha1()
         h.update(f"unit={self.unit};lang={self.lang}\n".encode())
         for series in (self.daily_weights(), self.daily_volume()):
@@ -717,7 +637,6 @@ class OpenGymState:
         return h.hexdigest()
 
     def daily_volume(self) -> list[tuple[date, float]]:
-        """Lifted volume per training day (several workouts a day add up)."""
         out: dict[date, float] = {}
         for w in self.workouts:
             day = _day(w.get("d"))
@@ -727,7 +646,6 @@ class OpenGymState:
         return sorted(out.items())
 
     def exercise_sessions(self) -> dict[str, int]:
-        """Exercise id -> number of workouts with at least one weighted set."""
         count: dict[str, int] = {}
         for w in self.workouts:
             seen = set()
@@ -740,12 +658,10 @@ class OpenGymState:
         return count
 
     def top_exercises(self, n: int = 8) -> list[str]:
-        """The `n` most-trained weighted exercises (most sessions first)."""
         sessions = self.exercise_sessions()
         return sorted(sessions, key=lambda k: (-sessions[k], k))[:n]
 
     def exercise_1rm_series(self, ex_id: str) -> list[tuple[date, float]]:
-        """Best estimated 1RM per training day for one exercise."""
         out: dict[date, float] = {}
         key = str(ex_id)
         for w in self.workouts:
@@ -761,7 +677,6 @@ class OpenGymState:
         return sorted(out.items())
 
     def pr_timeline(self, limit: int = 12) -> list[dict[str, Any]]:
-        """Workouts that set records, newest first, with the exercises' names."""
         out = []
         for w in reversed(self.workouts):
             prs = w.get("prs") or []
@@ -789,7 +704,6 @@ class OpenGymState:
         return out
 
     def progress(self, today: date, days: int = 365, exercises: int = 8) -> dict[str, Any]:
-        """Everything the progress card shows, in one payload."""
         since = today - timedelta(days=days)
         ex_out = []
         sessions = self.exercise_sessions()
@@ -826,7 +740,6 @@ class OpenGymState:
 
 
     def _routine_load(self, routine: dict[str, Any]) -> dict[str, float]:
-        """Set-weighted muscle load of one routine (primaries 1.0, secondaries 0.4)."""
         load: dict[str, float] = {}
         for ex in routine.get("ex") or []:
             if not isinstance(ex, dict):
@@ -840,13 +753,6 @@ class OpenGymState:
         return load
 
     def recommendation(self, today: date, top: int = 3) -> dict[str, Any]:
-        """Which main muscle groups suit a session today, and the routine for them.
-
-        Only recovered muscles (fatigue model: "ready") qualify. Among those,
-        the ones furthest below their weekly set target and the longest
-        untrained score highest. `kind` is "train" (muscles below), "rest"
-        (nothing has recovered) or "free" (all recovered, all targets met).
-        """
         fatigue = self.fatigue(today)
         week = self.week_sets(today)
         targets = self.muscle_targets()
@@ -892,16 +798,10 @@ class OpenGymState:
 
 
     def planned_sessions(self, today: date) -> int:
-        """Sessions the weekly plan (with day overrides) holds this calendar week."""
         monday = self.week_start(today)
         return sum(1 for i in range(7) if self.routine_for(monday + timedelta(days=i)))
 
     def weekly_report(self, today: date, week_offset: int = 0) -> dict[str, Any]:
-        """Numbers for one calendar week (0 = this week, -1 = last week).
-
-        A running week counts up to `today`; volume and sets are compared with
-        the week before.
-        """
         monday = self.week_start(today) + timedelta(weeks=week_offset)
         end = min(monday + timedelta(days=6), today)
         workouts = self.workouts_between(monday, end)

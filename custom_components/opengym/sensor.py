@@ -1,5 +1,3 @@
-"""Sensor platform for the openGym integration."""
-
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
@@ -64,7 +62,6 @@ async def async_setup_entry(
     entry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up openGym sensors."""
     coordinator: OpenGymDataCoordinator = entry.runtime_data.coordinator
     entities: list[SensorEntity] = [
         OpenGymSensor(coordinator, entry, key, kind)
@@ -149,8 +146,6 @@ async def async_setup_entry(
 
 
 class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
-    """A sensor derived from the polled openGym state (and live webhooks)."""
-
     _attr_has_entity_name = True
     _unrecorded_attributes = frozenset({
         "targets", "last_trained", "best_1rm", "fatigue", "planned", "planned_week",
@@ -458,8 +453,6 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
 
 
 class MuscleDaysSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
-    """Days since a muscle group was last trained (999 = never)."""
-
     _attr_has_entity_name = True
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = UnitOfTime.DAYS
@@ -498,8 +491,6 @@ class _Base(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
 
 
 class MuscleWeeklySetsSensor(_Base):
-    """Effective sets this week for one muscle — recorded as long-term statistics."""
-
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = "sets"
     _attr_icon = "mdi:chart-bar"
@@ -538,8 +529,6 @@ class MuscleWeeklySetsSensor(_Base):
 
 
 class LiveProgressSensor(_Base):
-    """Progress of the workout running in openGym right now (admin presence)."""
-
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_icon = "mdi:progress-check"
 
@@ -565,12 +554,6 @@ class LiveProgressSensor(_Base):
 
 
 class RestTimerSensor(_Base):
-    """Rest timer started from Home Assistant: `idle` or `running`.
-
-    Local state, so it is never unavailable; the end time is the `ends_at`
-    attribute.
-    """
-
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = ["idle", "running"]
 
@@ -604,8 +587,6 @@ class RestTimerSensor(_Base):
 
 
 class CoachStatusSensor(_Base):
-    """openGym Coach: idle, queued, running or a proposal waiting for you."""
-
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = ["idle", "queued", "running", "proposal"]
     _attr_icon = "mdi:account-tie-voice"
@@ -631,17 +612,12 @@ class CoachStatusSensor(_Base):
 
 
 class _WatchBase(_Base):
-    """Created once a watch is paired; afterwards unknown (not unavailable)
-    while no watch is linked or nothing was measured yet."""
-
     @property
     def available(self) -> bool:
         return self.coordinator.last_update_success
 
 
 class WatchPairedSensor(_WatchBase):
-    """Number of paired watches (GET /api/watch/links)."""
-
     _attr_icon = "mdi:watch"
     _attr_native_unit_of_measurement = "watches"
 
@@ -664,8 +640,6 @@ class WatchPairedSensor(_WatchBase):
 
 
 class WatchHeartRateSensor(_WatchBase):
-    """Newest heart rate the watch reported (set or rest HR)."""
-
     _attr_native_unit_of_measurement = "bpm"
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:heart-pulse"
@@ -690,8 +664,6 @@ class WatchHeartRateSensor(_WatchBase):
 
 
 class WatchHeartRateZoneSensor(_WatchBase):
-    """Heart-rate zone 1-5 (% of max HR from the integration options)."""
-
     _attr_icon = "mdi:heart-flash"
 
     def __init__(self, coordinator, entry) -> None:
@@ -714,13 +686,10 @@ class WatchHeartRateZoneSensor(_WatchBase):
 
 
 def dt_from_ms(ms: float) -> str:
-    """openGym timestamps are epoch milliseconds."""
     return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).isoformat()
 
 
 class CohortSensor(_Base):
-    """How you sit against everyone on the instance who shares (Coach cohort)."""
-
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_icon = "mdi:account-group"
 
@@ -757,8 +726,6 @@ class CohortSensor(_Base):
 
 
 class WorkoutDurationSensor(_Base):
-    """Minutes into the session running right now (None outside a session)."""
-
     _attr_native_unit_of_measurement = UnitOfTime.MINUTES
     _attr_icon = "mdi:timer-play-outline"
 
@@ -797,9 +764,6 @@ MEMBER_SENSORS = {
 
 
 class MemberSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
-    """One number of one member (trainer view). Unknown where the member does
-    not share that category, unavailable once the connection ended."""
-
     _attr_has_entity_name = True
 
     def __init__(self, coordinator, entry, row: dict[str, Any], key: str) -> None:

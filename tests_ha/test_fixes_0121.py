@@ -1,4 +1,3 @@
-"""0.12.1: duplicate webhook deliveries, malformed bodies, Swiss German, stuck Coach jobs."""
 from __future__ import annotations
 
 from datetime import timedelta

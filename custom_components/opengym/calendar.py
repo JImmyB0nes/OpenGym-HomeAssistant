@@ -1,5 +1,3 @@
-"""Calendar platform for the openGym training plan."""
-
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
@@ -18,7 +16,6 @@ async def async_setup_entry(
     entry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up the openGym calendar."""
     coordinator: OpenGymDataCoordinator = entry.runtime_data.coordinator
     async_add_entities(
         [
@@ -29,8 +26,6 @@ async def async_setup_entry(
 
 
 class TrainingPlanCalendar(CoordinatorEntity[OpenGymDataCoordinator], CalendarEntity):
-    """The weekly plan (and day overrides) as calendar events."""
-
     _attr_has_entity_name = True
     _attr_translation_key = "training_plan"
 
@@ -46,7 +41,6 @@ class TrainingPlanCalendar(CoordinatorEntity[OpenGymDataCoordinator], CalendarEn
 
     @staticmethod
     def _describe(state, routine) -> str:
-        """One line per exercise, names resolved like the app shows them."""
         lines = []
         for ex in routine.get("ex") or []:
             if not isinstance(ex, dict):
@@ -100,8 +94,6 @@ class TrainingPlanCalendar(CoordinatorEntity[OpenGymDataCoordinator], CalendarEn
 
 
 class WorkoutHistoryCalendar(CoordinatorEntity[OpenGymDataCoordinator], CalendarEntity):
-    """Completed workouts as calendar events (history, not plan)."""
-
     _attr_has_entity_name = True
     _attr_translation_key = "workout_history"
 

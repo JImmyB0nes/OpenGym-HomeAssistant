@@ -1,4 +1,3 @@
-"""0.13.2: findings of the full code review, end to end in Home Assistant."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -15,7 +14,6 @@ from test_smoke import H, TODAY, URL, _calls, _entry, _mock_all, _setup, _state
 
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_calendar_short_windows(hass: HomeAssistant, aioclient_mock) -> None:
-    """The calendar trigger asks for 15-minute windows inside one day."""
     entry = await _setup(hass, aioclient_mock)
     plan = hass.data["calendar"].get_entity("calendar.opengym_training_plan")
     day = dt_util.start_of_local_day(TODAY)

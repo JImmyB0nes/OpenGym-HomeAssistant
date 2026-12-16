@@ -1,12 +1,3 @@
-"""Install openGym's Assist sentences for Home Assistant's conversation agent.
-
-Custom integrations cannot add sentences to the built-in agent directly; it
-reads `<config>/custom_sentences/<lang>/*.yaml`. The integration copies its
-own files there (`opengym.yaml`) and reloads the agent. A file you edited
-yourself is left alone: only files that still start with our marker line
-are rewritten (delete the first line to take a file over).
-"""
-
 from __future__ import annotations
 
 import logging
@@ -23,9 +14,6 @@ MARKER = "# managed-by: opengym"
 
 
 def _variants() -> dict[str, str]:
-    """Folder -> our sentence file. The agent reads custom sentences from the
-    folder of the language *variant* it picked (e.g. `de-CH` for Swiss
-    German), so every variant of German and English gets its own copy."""
     out = {lang: lang for lang in LANGUAGES}
     try:
         from home_assistant_intents import get_languages
@@ -40,7 +28,6 @@ def _variants() -> dict[str, str]:
 
 
 def _install(config_dir: Path) -> list[str]:
-    """Write/refresh the sentence files; returns the language folders changed."""
     changed = []
     for folder, lang in _variants().items():
         source = SOURCE_DIR / f"{lang}.yaml"
@@ -70,7 +57,6 @@ def _remove(config_dir: Path) -> list[str]:
 
 
 async def async_install_sentences(hass: HomeAssistant) -> None:
-    """Copy the sentences into the config dir and reload the agent if needed."""
     try:
         changed = await hass.async_add_executor_job(_install, Path(hass.config.config_dir))
     except OSError as err:
@@ -83,7 +69,6 @@ async def async_install_sentences(hass: HomeAssistant) -> None:
 
 
 async def async_remove_sentences(hass: HomeAssistant) -> None:
-    """Remove our (unedited) sentence files, e.g. when the last entry is removed."""
     try:
         removed = await hass.async_add_executor_job(_remove, Path(hass.config.config_dir))
     except OSError as err:  # pragma: no cover

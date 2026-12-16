@@ -1,5 +1,3 @@
-"""0.13: weekly report, cohort and goal texts, session logbook, goal weight."""
-
 from __future__ import annotations
 
 import unittest
@@ -85,8 +83,6 @@ if __name__ == "__main__":
 
 
 class StatisticsDigest(unittest.TestCase):
-    """0.13.2: a unit or language change re-imports the statistics."""
-
     def test_digest_follows_unit_and_language(self):
         base = {"bodyweight": [{"d": "2026-12-01", "w": 80}], "workouts": []}
         kg, lb = OpenGymState(dict(base)), OpenGymState({**base, "unit": "lb"})
@@ -98,8 +94,6 @@ class StatisticsDigest(unittest.TestCase):
 
 
 class CodeReviewFixes(unittest.TestCase):
-    """0.13.2: findings of the full code review."""
-
     def test_numeric_routine_ids(self):
         s = OpenGymState({"routines": [{"id": 1712345678, "name": "Push", "ex": []}], "week": {"2": 1712345678}})
         tuesday = TODAY - timedelta(days=TODAY.weekday() - 1)

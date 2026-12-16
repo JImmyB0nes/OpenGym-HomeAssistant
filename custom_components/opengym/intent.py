@@ -1,12 +1,3 @@
-"""Assist (voice) intents for openGym.
-
-Home Assistant loads this platform with its `intent` integration. The
-sentences that trigger these intents ship in `sentences/<lang>.yaml`; the
-integration installs them into `<config>/custom_sentences/<lang>/` (see
-`sentences.py`), so "Wann ist mein nächstes Training?" or "Trag 80,4 Kilo
-ein" work out of the box with the built-in conversation agent.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -52,7 +43,6 @@ INTENTS = (
 
 
 async def async_setup_intents(hass: HomeAssistant) -> None:
-    """Register the openGym intent handlers."""
     for handler in (
         NextWorkoutHandler(),
         WeekSummaryHandler(),
@@ -71,7 +61,6 @@ async def async_setup_intents(hass: HomeAssistant) -> None:
 
 
 def _runtime(hass: HomeAssistant) -> Any | None:
-    """The first loaded openGym entry's runtime (voice has no entry picker)."""
     for entry in hass.config_entries.async_entries(DOMAIN):
         runtime = getattr(entry, "runtime_data", None)
         if runtime is not None and runtime.coordinator.data is not None:
@@ -80,8 +69,6 @@ def _runtime(hass: HomeAssistant) -> Any | None:
 
 
 class _OpenGymHandler(intent.IntentHandler):
-    """Common plumbing: find the entry, answer in the request's language."""
-
     platforms = None
 
     async def async_handle(self, intent_obj: intent.Intent) -> intent.IntentResponse:
@@ -216,7 +203,6 @@ class RecommendationHandler(_OpenGymHandler):
 
 
 async def _coach_voice(runtime: Any, kind: str, lang: str, **job: Any) -> str:
-    """Start a Coach job, wait a voice-friendly while, speak the result."""
     coordinator = runtime.coordinator
     try:
         job_id = await coordinator.async_start_coach_job(kind, lang=lang, **job)

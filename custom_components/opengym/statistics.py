@@ -1,19 +1,3 @@
-"""Import openGym's history into Home Assistant's long-term statistics.
-
-Sensors only record from the day the integration was installed. openGym
-already knows everything since the first workout, so after each full fetch
-of the state document the integration writes it as *external statistics*
-(`opengym:<entry>_…`), visible in statistics graphs and the history:
-
-- `…_body_weight`        one value per weigh-in day (mean/min/max)
-- `…_volume`             volume per training day (a sum: the graph's
-                         "change" per day/week/month is the lifted volume)
-- `…_1rm_<exercise>`     best estimated 1RM per training day, for the most
-                         trained exercises
-
-Re-importing is idempotent: the recorder updates rows that exist.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -33,7 +17,6 @@ TOP_EXERCISES = 8
 
 
 def statistic_prefix(entry_id: str) -> str:
-    """`opengym:<entry>` — statistic ids must be lowercase slugs."""
     return f"{DOMAIN}:{re.sub(r'[^a-z0-9_]', '_', entry_id.lower())}"
 
 
@@ -42,12 +25,10 @@ def _slug(value: str) -> str:
 
 
 def _start(day: date) -> datetime:
-    """Statistics rows start on a full hour: local midnight of the day."""
     return dt_util.start_of_local_day(day)
 
 
 def build_statistics(state: OpenGymState, entry_id: str, title: str = "openGym") -> list[tuple[dict[str, Any], list[dict[str, Any]]]]:
-    """(metadata, rows) per series. Pure apart from the time zone helper."""
     prefix = statistic_prefix(entry_id)
     unit = "lb" if state.unit == "lb" else "kg"
     out: list[tuple[dict[str, Any], list[dict[str, Any]]]] = []
@@ -110,13 +91,6 @@ async def async_import_statistics(
     state: OpenGymState,
     previous_ids: set[str] | None = None,
 ) -> set[str]:
-    """Replace the imported series; returns the statistic ids now present.
-
-    Upserting alone would keep rows of deleted workouts/weigh-ins (with their
-    old cumulative sums) and the series of exercises that left the top list,
-    so everything imported before is cleared first. The recorder runs both
-    queued jobs in order.
-    """
     if "recorder" not in hass.config.components:
         return set()
     from homeassistant.components.recorder import get_instance

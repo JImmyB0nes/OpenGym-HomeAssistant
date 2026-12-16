@@ -1,5 +1,3 @@
-"""Repairs: re-queue failed webhook deliveries in openGym."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -14,8 +12,6 @@ from .api import OpenGymError
 
 
 class WebhookRetryFlow(RepairsFlow):
-    """Confirm, then `POST /api/integrations/retry` for the failing connection."""
-
     def __init__(self, entry_id: str | None, connection_id: str | None) -> None:
         self._entry_id = entry_id
         self._connection_id = connection_id

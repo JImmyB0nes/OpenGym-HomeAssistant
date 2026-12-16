@@ -1,5 +1,3 @@
-"""0.11.3: the deep-review fixes — stable unique_id, clean service errors,
-statistics only on real history changes, total_lifting as measurement."""
 from __future__ import annotations
 
 import hashlib
@@ -13,7 +11,6 @@ from test_smoke import H, URL, _setup
 
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_config_flow_unique_id_is_the_user(hass: HomeAssistant, aioclient_mock) -> None:
-    """Pairing the same openGym account twice aborts instead of duplicating."""
     from test_smoke import _mock_all
 
     _mock_all(aioclient_mock)
@@ -42,7 +39,6 @@ async def test_config_flow_unique_id_is_the_user(hass: HomeAssistant, aioclient_
 
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_trigger_test_without_connection(hass: HomeAssistant, aioclient_mock) -> None:
-    """No webhook connection in openGym: a readable error, not ValueError."""
     entry = await _setup(hass, aioclient_mock)
     aioclient_mock.clear_requests()
     aioclient_mock.get(f"{URL}/api/integrations", headers=H, json={"providers": [], "connections": []})
@@ -54,7 +50,6 @@ async def test_trigger_test_without_connection(hass: HomeAssistant, aioclient_mo
 
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_total_lifting_is_a_measurement(hass: HomeAssistant, aioclient_mock) -> None:
-    """Deleting a workout in openGym must not book a negative jump."""
     entry = await _setup(hass, aioclient_mock)
     from test_features_011 import _ids
 
@@ -67,7 +62,6 @@ async def test_total_lifting_is_a_measurement(hass: HomeAssistant, aioclient_moc
 async def test_statistics_import_once_per_history(
     hass: HomeAssistant, aioclient_mock, monkeypatch
 ) -> None:
-    """A rev bump alone must not re-feed the whole history to the recorder."""
     import custom_components.opengym.coordinator as coord_mod
 
     calls: list[int] = []

@@ -1,11 +1,3 @@
-"""Number platform: the rest-timer length used from Home Assistant.
-
-`opengym.start_rest_timer` without `seconds`, the next-workout card's button
-and Assist ("start the rest timer") use this value. It lives in Home
-Assistant (restored across restarts); until you change it, it follows
-openGym's own rest setting (`restSec`, else 90 s).
-"""
-
 from __future__ import annotations
 
 from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode, RestoreNumber
@@ -38,8 +30,6 @@ async def async_setup_entry(
 
 
 class RestDurationNumber(CoordinatorEntity[OpenGymDataCoordinator], RestoreNumber):
-    """Rest-timer length in seconds (15 s steps, 15 s .. 10 min)."""
-
     _attr_has_entity_name = True
     _attr_translation_key = "rest_duration"
     _attr_icon = "mdi:timer-cog-outline"
@@ -87,8 +77,6 @@ class RestDurationNumber(CoordinatorEntity[OpenGymDataCoordinator], RestoreNumbe
 
 
 class GoalWeightNumber(CoordinatorEntity[OpenGymDataCoordinator], NumberEntity):
-    """openGym's goal weight, written back to the app (0 = no goal)."""
-
     _attr_has_entity_name = True
     _attr_translation_key = "goal_weight_setting"
     _attr_icon = "mdi:flag-checkered"
@@ -136,8 +124,6 @@ class GoalWeightNumber(CoordinatorEntity[OpenGymDataCoordinator], NumberEntity):
 
 
 class WeeklyGoalNumber(CoordinatorEntity[OpenGymDataCoordinator], RestoreNumber):
-    """Workouts per week to aim for (kept in HA; follows the weekly plan until set)."""
-
     _attr_has_entity_name = True
     _attr_translation_key = "weekly_goal_setting"
     _attr_icon = "mdi:bullseye-arrow"

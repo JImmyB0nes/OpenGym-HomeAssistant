@@ -1,11 +1,3 @@
-"""Serve the bundled openGym Lovelace card and register it as a resource.
-
-The card and the body geometry ship inside the integration, so they always
-stay in sync with whatever version HACS just installed. Registration follows
-the embedded-card pattern: static path via `http`, resource via Lovelace's
-storage-mode collection (YAML-mode users add the URL manually).
-"""
-
 from __future__ import annotations
 
 import logging
@@ -27,7 +19,6 @@ MAX_ATTEMPTS = 20
 
 
 def _resources(hass: HomeAssistant) -> Any | None:
-    """The Lovelace resource collection (storage mode), or None."""
     data = hass.data.get(LOVELACE_DATA_KEY)
     if data is None:
         return None
@@ -68,8 +59,6 @@ async def _register_modules(hass: HomeAssistant, resources: Any) -> None:
 
 
 def async_schedule_frontend(hass: HomeAssistant) -> None:
-    """Serve /opengym/* now, add the resource as soon as Lovelace is up."""
-
     attempts = 0
     path_done = False
 

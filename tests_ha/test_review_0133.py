@@ -1,4 +1,3 @@
-"""0.13.3: setup retry, malformed extras, raw-byte signature, statistics retry, sentence removal."""
 from __future__ import annotations
 
 import hashlib
