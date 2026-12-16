@@ -81,3 +81,24 @@ async def test_session_entities_unavailable_once_untrackable(hass: HomeAssistant
     assert hass.states.get("binary_sensor.opengym_training_now").state == "unavailable"
     assert hass.states.get("sensor.opengym_workout_duration").state == "unavailable"
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("expected_lingering_timers", [True])
+async def test_card_data_not_recorded(recorder_mock, hass: HomeAssistant, aioclient_mock) -> None:
+    """0.13.2: kilobytes of card data stay out of the history database."""
+    from homeassistant.components.recorder.history import get_significant_states
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
+
+    start = dt_util.utcnow()
+    entry = await _setup(hass, aioclient_mock)
+    await hass.async_block_till_done()
+    await async_wait_recording_done(hass)
+    live = hass.states.get("sensor.opengym_muscle_balance").attributes
+    assert "day_view" in live and "history" in live  # the cards still get everything
+    hist = await recorder_mock.async_add_executor_job(
+        get_significant_states, hass, start, None, ["sensor.opengym_muscle_balance"])
+    recorded = hist["sensor.opengym_muscle_balance"][-1].attributes
+    assert "day_view" not in recorded and "history" not in recorded and "trends" not in recorded
+    assert "week_start" in recorded  # small attributes are kept
+    assert await hass.config_entries.async_unload(entry.entry_id)

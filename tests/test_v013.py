@@ -82,3 +82,16 @@ class Texts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StatisticsDigest(unittest.TestCase):
+    """0.13.2: a unit or language change re-imports the statistics."""
+
+    def test_digest_follows_unit_and_language(self):
+        base = {"bodyweight": [{"d": "2026-12-01", "w": 80}], "workouts": []}
+        kg, lb = OpenGymState(dict(base)), OpenGymState({**base, "unit": "lb"})
+        self.assertNotEqual(kg.history_digest(), lb.history_digest())
+        de = OpenGymState(dict(base))
+        de.lang = "de"
+        self.assertNotEqual(kg.history_digest(), de.history_digest())
+        self.assertEqual(kg.history_digest(), OpenGymState(dict(base)).history_digest())

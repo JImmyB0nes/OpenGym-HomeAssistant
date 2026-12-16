@@ -724,6 +724,8 @@ class OpenGymState:
         whole history; only weigh-ins and workout history are hashed here.
         """
         h = hashlib.sha1()
+        # the unit goes into the statistics' metadata, the language into their names
+        h.update(f"unit={self.unit};lang={self.lang}\n".encode())
         for series in (self.daily_weights(), self.daily_volume()):
             for day, value in series:
                 h.update(f"{day}:{value}\n".encode())
