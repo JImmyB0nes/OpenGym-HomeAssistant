@@ -271,6 +271,8 @@ def coach_summary(status: dict[str, Any] | None) -> dict[str, Any]:
     last = status.get("last") or None
     if job:
         state = str(job.get("state") or "running")
+        if state not in ("queued", "running"):
+            state = "running"  # any other job state openGym reports is work in progress
     elif pending:
         state = "proposal"
     else:
@@ -783,6 +785,7 @@ _SPEECH = {
         "weighin": "Logged {weight} {unit}.",
         "weighin_goal": "Logged {weight} {unit}. {delta} {unit} to your goal.",
         "weighin_at_goal": "Logged {weight} {unit}. You are at your goal weight.",
+        "weighin_to_gain": "Logged {weight} {unit}. {delta} {unit} to gain to your goal.",
         "bad_weight": "I did not understand the weight.",
         "rest_started": "Rest timer started for {seconds} seconds.",
         "rest_cancelled": "Rest timer stopped.",
@@ -821,6 +824,7 @@ _SPEECH = {
         "weighin": "{weight} {unit} eingetragen.",
         "weighin_goal": "{weight} {unit} eingetragen. Noch {delta} {unit} bis zum Ziel.",
         "weighin_at_goal": "{weight} {unit} eingetragen. Du hast dein Zielgewicht erreicht.",
+        "weighin_to_gain": "{weight} {unit} eingetragen. Noch {delta} {unit} zuzunehmen bis zum Ziel.",
         "bad_weight": "Das Gewicht habe ich nicht verstanden.",
         "rest_started": "Pausentimer für {seconds} Sekunden gestartet.",
         "rest_cancelled": "Pausentimer gestoppt.",
@@ -1186,7 +1190,11 @@ def cohort_text(cohort: dict[str, Any] | None, lang: str | None) -> str:
 
 def set_goal_weight(state: dict[str, Any], weight: float | None) -> dict[str, Any]:
     """openGym's goal weight (`targetW`, flat in the document; null = no goal)."""
-    state["targetW"] = round(float(weight), 1) if weight else None
+    value = round(float(weight), 1) if weight else None
+    state["targetW"] = value
+    settings = state.get("settings")
+    if isinstance(settings, dict) and "targetW" in settings:
+        settings["targetW"] = value  # older documents keep it there; the reader falls back to it
     return state
 
 
@@ -1220,3 +1228,16 @@ def goal_text(done: int, goal: int, lang: str | None) -> str:
     if de:
         return f"{done} von {goal} Trainings geschafft, noch {left} diese Woche."
     return f"{done} of {goal} workouts done, {left} to go this week."
+
+
+
+GOAL_TOLERANCE = 0.05  # openGym's Home view: |goal - weight| < 0.05 counts as reached
+
+
+def goal_status(weight: float | None, goal: float | None) -> str | None:
+    """'reached', 'lose' or 'gain' like openGym shows it (None without goal/weight)."""
+    if weight is None or goal is None:
+        return None
+    if abs(goal - weight) < GOAL_TOLERANCE:
+        return "reached"
+    return "gain" if goal > weight else "lose"

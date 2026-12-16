@@ -59,6 +59,15 @@ async def async_get_config_entry_diagnostics(
             "watch": getattr(coordinator, "watch_supported", None),
             "watches_paired": len(getattr(coordinator, "watch_links", None) or []),
             "integrations": getattr(coordinator, "integrations_enabled", None),
+            # (0.12/0.13) counts and flags only — no member names, no Coach texts
+            "cohort": (getattr(coordinator, "cohort", None) or {}).get("ok"),
+            "trainer": getattr(coordinator, "trainer_supported", None),
+            "trainer_members": len(getattr(coordinator, "members", None) or []),
+            "session_trackable": getattr(coordinator, "session_trackable", None),
+            "training_now": getattr(coordinator, "session", None) is not None,
+            "coach_jobs_open": len(getattr(coordinator, "coach_jobs", None) or {}),
+            "coach_auto_debrief": getattr(coordinator, "coach_auto_debrief", None),
+            "weekly_goal_set_in_ha": bool(getattr(coordinator, "weekly_goal_override", None)),
         },
     }
 

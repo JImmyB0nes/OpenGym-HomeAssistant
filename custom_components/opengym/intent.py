@@ -171,10 +171,13 @@ class LogWeightHandler(_OpenGymHandler):
         goal = runtime.coordinator.data.goal_weight() if runtime.coordinator.data else None
         if goal is None:
             return logic.speech("weighin", lang, weight=weight, unit=unit)
-        delta = round(weight - goal, 1)
-        if delta <= 0:
+        status = logic.goal_status(weight, goal)
+        delta = float(round(abs(weight - goal), 1))
+        if status == "reached":
             return logic.speech("weighin_at_goal", lang, weight=weight, unit=unit)
-        return logic.speech("weighin_goal", lang, weight=weight, unit=unit, delta=float(delta))
+        if status == "gain":
+            return logic.speech("weighin_to_gain", lang, weight=weight, unit=unit, delta=delta)
+        return logic.speech("weighin_goal", lang, weight=weight, unit=unit, delta=delta)
 
 
 class StartRestHandler(_OpenGymHandler):

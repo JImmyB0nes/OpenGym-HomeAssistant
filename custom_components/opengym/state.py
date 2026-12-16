@@ -83,7 +83,7 @@ class OpenGymState:
             self.raw.get("bodyweight") or [], key=lambda b: b.get("d") or ""
         )
         self.routines: dict[str, dict[str, Any]] = {
-            r["id"]: r for r in (self.raw.get("routines") or []) if "id" in r
+            str(r["id"]): r for r in (self.raw.get("routines") or []) if isinstance(r, dict) and "id" in r
         }
         # weekday 0=Sunday .. 6=Saturday -> routine id (openGym's `week`)
         self.week: dict[int, str] = {
@@ -92,6 +92,8 @@ class OpenGymState:
         self.day_plan: dict[str, str] = self.raw.get("dayPlan") or {}
         # Home Assistant's language, for exercise names (set by the coordinator).
         self.lang: str = "en"
+        # Local wall clock (naive), set by the coordinator; None = end of `today`.
+        self.clock: Any = None
 
     # --- workouts ---------------------------------------------------------
 
@@ -528,6 +530,10 @@ class OpenGymState:
         """
         since = today - timedelta(days=FATIGUE_SCAN_DAYS)
         now = datetime.combine(today, time.max)
+        if self.clock is not None:
+            current = self.clock()
+            if current.date() == today:
+                now = current  # a session this morning is hours old now, not a whole day
         out: dict[str, float] = {}
         for muscle, events in self._muscle_set_events(since, today).items():
             half_life = FATIGUE_HALF_LIFE_H.get(muscle, FATIGUE_HALF_LIFE_DEFAULT_H)
@@ -691,9 +697,10 @@ class OpenGymState:
                 if sets:
                     key = self.exercise_name(entry.get("id"), self.lang, entry)
                     exercises[key] = exercises.get(key, 0) + weight * sets
-                for s in entry.get("sets") or []:
-                    if est := self._set_1rm(s):
-                        best = max(best, est)
+                if weight >= 1.0:  # primaries only, like best_muscle_1rm and the trend
+                    for s in entry.get("sets") or []:
+                        if est := self._set_1rm(s):
+                            best = max(best, est)
         return {
             "week_sets": round(week.get(muscle, 0), 1),
             "target": list(targets.get(muscle, [0, 0])),
@@ -724,6 +731,8 @@ class OpenGymState:
         whole history; only weigh-ins and workout history are hashed here.
         """
         h = hashlib.sha1()
+        # the unit goes into the statistics' metadata, the language into their names
+        h.update(f"unit={self.unit};lang={self.lang}\n".encode())
         for series in (self.daily_weights(), self.daily_volume()):
             for day, value in series:
                 h.update(f"{day}:{value}\n".encode())

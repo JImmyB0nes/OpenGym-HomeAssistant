@@ -163,6 +163,13 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
     """A sensor derived from the polled openGym state (and live webhooks)."""
 
     _attr_has_entity_name = True
+    # Card data (muscle balance, weekly history, next workout): kilobytes per
+    # change that the cards read from the live state. Keep them out of the
+    # recorder so the history database does not grow with every update.
+    _unrecorded_attributes = frozenset({
+        "targets", "last_trained", "best_1rm", "fatigue", "planned", "planned_week",
+        "day_view", "history", "trends", "weight_trend", "weeks", "exercise_list",
+    })
 
     def __init__(self, coordinator, entry, key: str, kind: str) -> None:
         super().__init__(coordinator)
@@ -374,7 +381,10 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
             if current is not None:
                 result["current"] = current
                 result["delta"] = round(current - goal, 1)
-                result["at_or_below_goal"] = current <= goal
+                result["at_or_below_goal"] = current <= goal  # kept for old automations
+                # like openGym: reached within 0.05, else "gain" or "lose"
+                result["status"] = logic.goal_status(current, goal)
+                result["reached"] = result["status"] == "reached"
             return result
         if self._kind == "prs":
             pr_map = state.pr_map()

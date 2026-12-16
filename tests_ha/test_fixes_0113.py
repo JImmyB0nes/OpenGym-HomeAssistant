@@ -74,9 +74,9 @@ async def test_statistics_import_once_per_history(
     calls: list[int] = []
     real = coord_mod.async_import_statistics
 
-    async def counting(hass_, entry_id, title, state):
+    async def counting(hass_, entry_id, title, state, *args):
         calls.append(entry_id)
-        return await real(hass_, entry_id, title, state)
+        return await real(hass_, entry_id, title, state, *args)
 
     monkeypatch.setattr(coord_mod, "async_import_statistics", counting)
     entry = await _setup(hass, aioclient_mock)

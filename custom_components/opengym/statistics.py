@@ -104,17 +104,37 @@ def _meta(statistic_id: str, name: str, unit: str, *, mean: bool) -> dict[str, A
     return meta
 
 
-async def async_import_statistics(hass: HomeAssistant, entry_id: str, title: str, state: OpenGymState) -> int:
-    """Queue the import with the recorder; returns the number of series."""
+async def async_import_statistics(
+    hass: HomeAssistant,
+    entry_id: str,
+    title: str,
+    state: OpenGymState,
+    previous_ids: set[str] | None = None,
+) -> set[str]:
+    """Replace the imported series; returns the statistic ids now present.
+
+    Upserting alone would keep rows of deleted workouts/weigh-ins (with their
+    old cumulative sums) and the series of exercises that left the top list,
+    so everything imported before is cleared first. The recorder runs both
+    queued jobs in order.
+    """
     if "recorder" not in hass.config.components:
-        return 0
+        return set()
+    from homeassistant.components.recorder import get_instance
     from homeassistant.components.recorder.statistics import async_add_external_statistics
 
     series = build_statistics(state, entry_id, title)
+    ids = {meta["statistic_id"] for meta, _ in series}
+    stale = sorted(ids | (previous_ids or set()))
+    if stale:
+        try:
+            get_instance(hass).async_clear_statistics(stale)
+        except Exception as err:  # noqa: BLE001 - statistics must never break polling
+            _LOGGER.debug("openGym: could not clear statistics (%s)", err)
     for meta, rows in series:
         try:
             async_add_external_statistics(hass, meta, rows)  # type: ignore[arg-type]
         except Exception as err:  # noqa: BLE001 - statistics must never break polling
             _LOGGER.warning("openGym: could not import statistics %s (%s)", meta["statistic_id"], err)
     _LOGGER.debug("openGym: imported %d statistics series", len(series))
-    return len(series)
+    return ids

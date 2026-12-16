@@ -44,7 +44,7 @@
 
 const TAG = "opengym-muscle-card";
 const WEEK_TAG = "opengym-week-card";
-const CARD_VERSION = "0.13.1";
+const CARD_VERSION = "0.13.2";
 const DEFAULT_ENTITY = "sensor.opengym_muscle_balance";
 
 const SLUGS = [
@@ -1564,7 +1564,8 @@ class OpenGymProgressCard extends OpenGymBase {
     if (c.show_weight !== false && ws.length) {
       const goal = typeof w.goal === "number" ? w.goal : null;
       const diff = goal != null && w.current != null ? Math.round((w.current - goal) * 10) / 10 : null;
-      const goalTxt = goal == null ? "" : diff <= 0 ? tp.atGoal : tp.toGoal(`${num(h, diff)} ${unit}`);
+      // like openGym: reached within 0.05 either way, otherwise the distance (to lose or to gain)
+      const goalTxt = goal == null ? "" : Math.abs(diff) < 0.05 ? tp.atGoal : tp.toGoal(`${num(h, Math.abs(diff))} ${unit}`);
       weight = `<section class="sec">
           <div class="sech"><ha-icon icon="mdi:scale-bathroom"></ha-icon><span>${esc(tp.weight)}</span>
             <b>${esc(num(h, w.current))} ${esc(unit)}</b>

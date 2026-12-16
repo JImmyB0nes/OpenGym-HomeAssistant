@@ -242,6 +242,8 @@ async def test_full_features(hass: HomeAssistant, aioclient_mock, caplog, hass_w
     assert diag["integrations"][0]["log"][0]["ev"] == "workout.finished"
     assert diag["config_entry"]["data"]["webhook_id"] == "…7f3a"
     _log("DIAG:", json.dumps(diag["features"]), json.dumps(diag["coordinator"]))
+    assert diag["features"]["cohort"] is True and diag["features"]["trainer"] is False
+    assert "Lena" not in json.dumps(diag)  # no member data in diagnostics
     # repair flow
     from homeassistant.components.repairs import DOMAIN as REPAIRS
     from homeassistant.setup import async_setup_component
