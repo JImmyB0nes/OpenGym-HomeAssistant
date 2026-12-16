@@ -67,7 +67,6 @@ class TestManifest(unittest.TestCase):
                       VALID_IOT_CLASSES)
 
     def test_dependencies_are_known_ha_domains(self):
-        # hassfest rejects unknown/built-in-misuse dependencies.
         known = {"frontend", "http", "websocket_api", "webhook", "calendar",
                  "sensor", "binary_sensor", "update", "diagnostics", "button",
                  "repairs"}
@@ -93,7 +92,6 @@ class TestHacs(unittest.TestCase):
         hacs = json.loads((ROOT / "hacs.json").read_text())
         self.assertEqual(hacs.get("name"), "openGym")
         self.assertTrue(hacs.get("render_readme"))
-        # HA minimum must be a real version string
         self.assertRegex(hacs["homeassistant"], r"^\d{4}\.\d+\.\d+$")
 
     def test_brand_icons(self):
@@ -102,8 +100,6 @@ class TestHacs(unittest.TestCase):
         self.assertTrue((brand / "dark_icon.png").exists())
 
     def test_brand_image_sizes(self):
-        # Mirrors hassfest brand_images.py: icon 256x256, icon@2x 512x512,
-        # logo shortest side 128-256, logo@2x 256-512; dark_ variants alike.
         import struct
         allowed = {f"{d}{k}{s}.png" for d in ("", "dark_")
                    for k in ("icon", "logo") for s in ("", "@2x")}
@@ -154,14 +150,11 @@ class TestTranslations(unittest.TestCase):
                         ("sensor.py", "binary_sensor.py", "calendar.py", "update.py",
                          "button.py"))
         declared = set(re.findall(r'_attr_translation_key\s*=\s*"([^"]+)"', src))
-        # entities that hand their key to a base class: (coordinator, entry, "key", "Name")
         declared |= set(re.findall(
             r'super\(\)\.__init__\(\s*coordinator,\s*entry,\s*"([^"]+)",\s*"', src))
-        # STATIC_SENSORS tuples: ("key", "Name", "kind") — key is the translation key
         sensor_src = (COMP / "sensor.py").read_text()
         block = re.search(r"STATIC_SENSORS\s*=\s*\((.*?)\n\)", sensor_src, re.S).group(1)
         declared |= set(re.findall(r'\(\s*"([^"]+)"\s*,\s*"[^"]*"\s*,\s*"[^"]*"\s*\)', block))
-        # muscle slugs live in const.MUSCLES — parse statically (no HA import).
         const_src = (COMP / "const.py").read_text()
         mus = re.search(r"MUSCLES[^=]*=\s*\{(.*?)\n\}", const_src, re.S).group(1)
         for slug in re.findall(r'"([\w-]+)":', mus):
@@ -187,7 +180,7 @@ class TestTranslations(unittest.TestCase):
     def test_exceptions_translated(self):
         src = "\n".join(p.read_text() for p in COMP.glob("*.py"))
         used = set(re.findall(r'translation_key="([a-z_]+)"', src))
-        used -= set(self.en["issues"])  # repairs use issues, not exceptions
+        used -= set(self.en["issues"])
         used |= {f"plan_{k}" for k in ("same_day", "nothing_planned", "note_future", "note_tag")}
         self.assertEqual(used - set(self.en["exceptions"]), set())
 
@@ -211,7 +204,7 @@ class TestTranslations(unittest.TestCase):
 
 class TestServices(unittest.TestCase):
     def test_services_yaml_matches_registered(self):
-        import yaml  # stdlib-free; skip gracefully if absent
+        import yaml
         services = yaml.safe_load((COMP / "services.yaml").read_text())
         const = (COMP / "const.py").read_text()
         registered = set(re.findall(r'SERVICE_\w+\s*=\s*"([^"]+)"', const))
@@ -244,8 +237,6 @@ class TestVersionCoherence(unittest.TestCase):
         if not tag:
             self.skipTest("no tags yet")
         manifest = json.loads((COMP / "manifest.json").read_text())["version"]
-        # The manifest may be bumped ahead of the latest tag (release pending),
-        # but must never lag behind it.
         def _v(s):
             return tuple(int(x) for x in re.findall(r"\d+", s)[:3])
         self.assertGreaterEqual(_v(manifest), _v(tag.lstrip("v")))

@@ -35,8 +35,6 @@ from .device_info import (
     suggested_member_entity_id,
 )
 
-# (key, kind) — kind selects the value function below; names come from
-# the translations (entity.sensor.<key>.name).
 STATIC_SENSORS = (
     ("last_workout", "workout"),
     ("last_record", "record"),
@@ -75,18 +73,15 @@ async def async_setup_entry(
     entities += [
         MuscleDaysSensor(coordinator, entry, muscle) for muscle in MUSCLES
     ]
-    # (11) long-term statistics: weekly sets per muscle
     entities += [
         MuscleWeeklySetsSensor(coordinator, entry, muscle)
         for muscle in MUSCLES
     ]
-    # (2) rest timer started from HA; live progress needs admin presence
     entities.append(RestTimerSensor(coordinator, entry))
     if coordinator.is_admin:
         entities.append(LiveProgressSensor(coordinator, entry))
     elif coordinator.is_admin is False:
         prune_entities(hass, entry, "sensor", ("live_progress",))
-    # (8) Coach — only when the instance runs it (503 "off" / 404 = not created)
     if coordinator.coach_enabled:
         entities.append(CoachStatusSensor(coordinator, entry))
     elif coordinator.coach_enabled is False:
@@ -98,12 +93,9 @@ async def async_setup_entry(
     if coordinator.watch_supported is False or (
         coordinator.watch_supported and not coordinator.watch_links
     ):
-        # no watch paired: its sensors come back by themselves once one is
         prune_entities(hass, entry, "sensor", ("watch_paired", "watch_heart_rate", "watch_hr_zone"))
     async_add_entities(entities)
 
-    # (12) watch — only once a watch is actually paired. A watch paired later
-    # adds its sensors on the next poll, no reload needed.
     added = False
 
     @callback
@@ -124,9 +116,7 @@ async def async_setup_entry(
     if coordinator.is_admin is False and (
         coordinator.watch_supported is False or (coordinator.watch_supported and not coordinator.watch_links)
     ):
-        # no live presence and no watch: these come back by themselves once possible
         prune_entities(hass, entry, "sensor", ("workout_duration",))
-    # (0.13) session duration: live presence (admin) or a paired watch
     session_added = False
 
     @callback
@@ -140,7 +130,6 @@ async def async_setup_entry(
     _add_session_sensor()
     entry.async_on_unload(coordinator.async_add_listener(_add_session_sensor))
 
-    # (0.13) trainer view: one device per member, added as members appear
     known_members: set[str] = set()
 
     @callback
@@ -163,9 +152,6 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
     """A sensor derived from the polled openGym state (and live webhooks)."""
 
     _attr_has_entity_name = True
-    # Card data (muscle balance, weekly history, next workout): kilobytes per
-    # change that the cards read from the live state. Keep them out of the
-    # recorder so the history database does not grow with every update.
     _unrecorded_attributes = frozenset({
         "targets", "last_trained", "best_1rm", "fatigue", "planned", "planned_week",
         "day_view", "history", "trends", "weight_trend", "weeks", "exercise_list",
@@ -200,7 +186,6 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
             self._attr_icon = "mdi:pencil-ruler"
         elif kind == "balance":
             self._attr_icon = "mdi:human-handsup"
-            # Weekly volume resets each week — a measurement, not a counter.
             self._attr_state_class = SensorStateClass.MEASUREMENT
             self._attr_native_unit_of_measurement = "sets"
         elif kind == "fatigue":
@@ -220,16 +205,10 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
             self._attr_icon = "mdi:grid"
             self._attr_native_unit_of_measurement = "wk"
         elif kind == "total":
-            # cumulative, but openGym lets users delete workouts — a deleted
-            # session would make TOTAL_INCREASING book a negative jump in the
-            # statistics; a measurement just tracks the running total
             self._attr_state_class = SensorStateClass.MEASUREMENT
         elif kind == "volume":
-            # resets every Monday — a measurement, not a growing counter
             self._attr_state_class = SensorStateClass.MEASUREMENT
         elif kind == "count":
-            # resets every Monday like week_volume; TOTAL without last_reset
-            # would book the drop as negative workouts in the statistics
             self._attr_state_class = SensorStateClass.MEASUREMENT
         elif kind == "streak":
             self._attr_native_unit_of_measurement = UnitOfTime.DAYS
@@ -315,8 +294,6 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
         if self._kind == "custom_ex":
             return state.custom_ex_count()
         if self._kind == "balance":
-            # the 14 groups the weekly_sets_* sensors report, not openGym's
-            # extra map slugs — otherwise this total and the sensors disagree
             return round(sum(state.tracked_week_sets(dt_util.now().date()).values()), 1)
         if self._kind == "fatigue":
             values = state.fatigue(dt_util.now().date())
@@ -352,7 +329,6 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
         if self._kind == "next":
             nxt = state.next_workout(dt_util.now().date())
             if nxt:
-                # `exercises` stays the count (pre-0.10 automations); details below.
                 return {
                     "routine_id": nxt["routine_id"],
                     "exercises": len(nxt["exercises"]),
@@ -381,8 +357,7 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
             if current is not None:
                 result["current"] = current
                 result["delta"] = round(current - goal, 1)
-                result["at_or_below_goal"] = current <= goal  # kept for old automations
-                # like openGym: reached within 0.05, else "gain" or "lose"
+                result["at_or_below_goal"] = current <= goal
                 result["status"] = logic.goal_status(current, goal)
                 result["reached"] = result["status"] == "reached"
             return result
@@ -418,8 +393,6 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
             current = (state.last_weighin() or {}).get("w")
             return {
                 "week_start": state.week_start(today).isoformat(),
-                # per-muscle detail keeps openGym's full map (incl. serratus,
-                # obliques, hip-flexors, tibialis) so the body map stays true
                 "sets": state.week_sets(today),
                 "targets": {m: list(r) for m, r in targets.items()},
                 "last_trained": state.muscle_last_days(today),
@@ -432,7 +405,6 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
                 "day_view": state.day_view(today),
                 "history": state.week_history(today),
                 "trends": state.muscle_trends(today),
-                # (6) card stats
                 "week_prs": state.week_prs(today),
                 "weight_trend": state.weight_trend(),
                 "goal_weight": goal,
@@ -442,7 +414,6 @@ class OpenGymSensor(CoordinatorEntity[OpenGymDataCoordinator], SensorEntity):
                     else None
                 ),
                 "last_hr": state.last_workout_hr(),
-                # (5) lets the card ask *this* entry for muscle details
                 "entry_id": self._entry_id,
                 "version": INTEGRATION_VERSION,
                 "unit": state.unit,
@@ -537,7 +508,6 @@ class MuscleWeeklySetsSensor(_Base):
     def __init__(self, coordinator, entry, muscle: str) -> None:
         super().__init__(coordinator, entry, f"weekly_sets_{muscle.replace('-', '_')}")
         self._muscle = muscle
-        # openGym's map spells forearms `forearm`
         self._slugs = OpenGymState._tracked_slugs(muscle)
 
     @property
@@ -578,7 +548,6 @@ class LiveProgressSensor(_Base):
 
     @property
     def available(self) -> bool:
-        # openGym only shares presence with admins (GET /api/admin/users)
         return self.coordinator.last_update_success
 
     @property
@@ -656,7 +625,6 @@ class CoachStatusSensor(_Base):
     def extra_state_attributes(self) -> dict[str, Any]:
         summary = logic.coach_summary(self.coordinator.coach)
         summary.pop("state")
-        # results of Coach jobs started from HA (opengym.coach_ask / coach_debrief)
         summary["last_answer"] = self.coordinator.coach_last_answer
         summary["last_debrief"] = self.coordinator.coach_last_debrief
         return summary
@@ -799,7 +767,6 @@ class WorkoutDurationSensor(_Base):
 
     @property
     def available(self) -> bool:
-        # admin rights gone / watch unpaired: unavailable now, removed at the next start
         return self.coordinator.last_update_success and self.coordinator.session_trackable
 
     @property
@@ -820,7 +787,6 @@ class WorkoutDurationSensor(_Base):
         }
 
 
-# (key, unit, icon) of the sensors every member device gets
 MEMBER_SENSORS = {
     "member_last_workout": (None, "mdi:calendar-check"),
     "member_idle_days": (UnitOfTime.DAYS, "mdi:calendar-remove"),

@@ -1,4 +1,3 @@
-# openGym – Assist sentences (English). Managed by the openGym integration.
 language: "en"
 intents:
   OpenGymNextWorkout:
@@ -23,8 +22,6 @@ intents:
   OpenGymLogWeight:
     data:
       - sentences:
-          # every pattern names the weight or a unit, so "record a video" or
-          # "save the date" never end up as a weigh-in
           - "(log|record|save) [my] weight [as|of] {weight} [{unit}] [in opengym]"
           - "(log|record|save) {weight} {unit} [in opengym]"
           - "I weigh {weight} [{unit}] [today]"

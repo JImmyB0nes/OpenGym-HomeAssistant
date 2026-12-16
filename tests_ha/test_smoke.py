@@ -19,9 +19,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 URL = "https://og.test"
 H = {"Content-Type": "application/json"}
 WEBHOOK_ID = "abcdef0123457f3a"
-# The integration's "today" is Home Assistant's local day; the test harness
-# runs Home Assistant in US/Pacific. Using the container's date.today() here
-# made the tests fail every day between 00:00 and 08:00 UTC.
 TEST_TIME_ZONE = "US/Pacific"
 TODAY = datetime.now(ZoneInfo(TEST_TIME_ZONE)).date()
 
@@ -168,7 +165,6 @@ async def test_full_features(hass: HomeAssistant, aioclient_mock, caplog, hass_w
     nxt = st("next_session").attributes
     _log("NEXT:", nxt)
     assert nxt["exercise_list"] and nxt["rest_sec"] == 120
-    # 0.10.1: icon instead of the raw key, names instead of library ids
     assert nxt["icon"] == "mdi:arm-flex" and st("next_session").attributes["icon"] == "mdi:arm-flex"
     assert nxt["exercise_list"][0]["name"] == "Barbell Bench Press", nxt["exercise_list"][0]
     assert nxt["exercise_list"][0]["names"]["de"]
@@ -176,17 +172,14 @@ async def test_full_features(hass: HomeAssistant, aioclient_mock, caplog, hass_w
     assert "Barbell Bench Press" in hass.states.get(ids["best_one_rm"]).attributes
     act = hass.states.get(ids["active_workout"]).attributes
     assert act["exercise_index"] == 2 and act["sets_total"] == 12 and act["progress"] == 42
-    # (9) repair issue
     issue = ir.async_get(hass).async_get_issue("opengym", f"webhook_delivery_failed_{entry.entry_id}")
     assert issue is not None and issue.is_fixable
-    # (4) rest timer
     await hass.services.async_call("opengym", "start_rest_timer", {}, blocking=True)
     body = _calls(aioclient_mock, "POST", "/api/push/rest-timer")[-1][2]
     assert body == {"seconds": 120}, body
     assert st("rest_timer").state == "running" and st("rest_timer").attributes["ends_at"]
     await hass.services.async_call("opengym", "cancel_rest_timer", {}, blocking=True)
     assert st("rest_timer").state == "idle" and st("rest_timer").attributes["ends_at"] is None
-    # (10) plan edit with conflict retry: first PUT 409 hands back a newer doc
     newer = _state(); newer["dayPlan"] = {"2030-01-01": "pull"}
     from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMockResponse
     puts_seen = {"n": 0}
@@ -206,7 +199,6 @@ async def test_full_features(hass: HomeAssistant, aioclient_mock, caplog, hass_w
     assert len(puts) == 2, puts
     assert puts[0][2]["baseRev"] == 7 and puts[1][2]["baseRev"] == 8
     assert puts[1][2]["state"]["dayPlan"] == {"2030-01-01": "pull", "2030-01-02": "rest"}
-    # move_day / add_day_note
     await hass.services.async_call("opengym", "move_day", {"from_date": TODAY.isoformat(), "to_date": (TODAY + timedelta(days=2)).isoformat()}, blocking=True)
     await hass.services.async_call("opengym", "add_day_note", {"tag": "sick", "text": "Grippe"}, blocking=True)
     last_put = [c for c in aioclient_mock.mock_calls if c[0] == "PUT"][-1][2]
@@ -215,7 +207,6 @@ async def test_full_features(hass: HomeAssistant, aioclient_mock, caplog, hass_w
     with pytest.raises(ServiceValidationError) as exc:
         await hass.services.async_call("opengym", "add_day_note", {"date": (TODAY + timedelta(days=3)).isoformat(), "tag": "rest"}, blocking=True)
     _log("VALIDATION:", exc.value)
-    # (8) coach: accept applies c1, reports c2 stale
     n_before = len(aioclient_mock.mock_calls)
     await hass.services.async_call("button", "press", {"entity_id": ids["coach_accept"]}, blocking=True)
     put = [c for c in aioclient_mock.mock_calls[n_before:] if c[0] == "PUT"][0][2]
@@ -228,7 +219,6 @@ async def test_full_features(hass: HomeAssistant, aioclient_mock, caplog, hass_w
     assert res == {"accepted": [], "rejected": ["c1", "c2"]}
     r = await hass.services.async_call("opengym", "coach_review", {"note": "Knie", "lang": "de"}, blocking=True, return_response=True)
     _log("COACH REVIEW RESPONSE:", r)
-    # (5) websocket with entry_id / entity_id
     client = await hass_ws_client(hass)
     await client.send_json({"id": 1, "type": "opengym:detail", "muscle": "chest", "entry_id": entry.entry_id})
     msg = await client.receive_json(); assert msg["success"], msg
@@ -236,15 +226,13 @@ async def test_full_features(hass: HomeAssistant, aioclient_mock, caplog, hass_w
     msg = await client.receive_json(); assert msg["success"], msg
     await client.send_json({"id": 3, "type": "opengym:detail", "muscle": "chest", "entry_id": "nope"})
     msg = await client.receive_json(); assert not msg["success"]
-    # (9) diagnostics
     from custom_components.opengym.diagnostics import async_get_config_entry_diagnostics
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["integrations"][0]["log"][0]["ev"] == "workout.finished"
     assert diag["config_entry"]["data"]["webhook_id"] == "…7f3a"
     _log("DIAG:", json.dumps(diag["features"]), json.dumps(diag["coordinator"]))
     assert diag["features"]["cohort"] is True and diag["features"]["trainer"] is False
-    assert "Lena" not in json.dumps(diag)  # no member data in diagnostics
-    # repair flow
+    assert "Lena" not in json.dumps(diag)
     from homeassistant.components.repairs import DOMAIN as REPAIRS
     from homeassistant.setup import async_setup_component
     assert await async_setup_component(hass, REPAIRS, {})
@@ -255,7 +243,6 @@ async def test_full_features(hass: HomeAssistant, aioclient_mock, caplog, hass_w
     flow = await mgr.async_configure(flow["flow_id"], {})
     assert flow["type"] == "create_entry", flow
     assert _calls(aioclient_mock, "POST", "/api/integrations/retry")[-1][2] == {"id": "c_ha"}
-    # (1) rev fast path: unchanged rev -> no new GET /api/data
     coord = entry.runtime_data.coordinator
     n_data = len(_calls(aioclient_mock, "GET", "/api/data"))
     await coord.async_refresh()
@@ -280,7 +267,7 @@ async def test_features_off(hass: HomeAssistant, aioclient_mock, caplog) -> None
     n = len(_calls(aioclient_mock, "GET", "/api/data"))
     await coord.async_refresh()
     assert coord.rev_supported is False
-    assert len(_calls(aioclient_mock, "GET", "/api/data")) == n + 1  # full poll fallback
+    assert len(_calls(aioclient_mock, "GET", "/api/data")) == n + 1
     from homeassistant.exceptions import ServiceValidationError
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call("opengym", "coach_review", {}, blocking=True)
@@ -298,7 +285,7 @@ async def test_options_and_fast_tick(hass: HomeAssistant, aioclient_mock) -> Non
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     coord = entry.runtime_data.coordinator
-    assert coord._unsub_fast is not None  # default 30 s tick running
+    assert coord._unsub_fast is not None
     flow = await hass.config_entries.options.async_init(entry.entry_id)
     keys = [str(k) for k in flow["data_schema"].schema]
     assert {"poll_interval", "rev_interval", "max_heart_rate"} <= set(keys), keys

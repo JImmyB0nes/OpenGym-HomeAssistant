@@ -34,7 +34,7 @@ def _variants() -> dict[str, str]:
             base = variant.split("-")[0].split("_")[0]
             if base in LANGUAGES:
                 out.setdefault(variant, base)
-    except Exception:  # noqa: BLE001 - optional package / API change: base folders only
+    except Exception:  # noqa: BLE001
         pass
     return out
 
@@ -59,11 +59,14 @@ def _install(config_dir: Path) -> list[str]:
     return changed
 
 
-def _remove(config_dir: Path) -> None:
+def _remove(config_dir: Path) -> list[str]:
+    removed = []
     for folder in _variants():
         target = config_dir / "custom_sentences" / folder / FILE_NAME
         if target.exists() and target.read_text("utf-8").startswith(MARKER):
             target.unlink()
+            removed.append(folder)
+    return removed
 
 
 async def async_install_sentences(hass: HomeAssistant) -> None:
@@ -82,6 +85,10 @@ async def async_install_sentences(hass: HomeAssistant) -> None:
 async def async_remove_sentences(hass: HomeAssistant) -> None:
     """Remove our (unedited) sentence files, e.g. when the last entry is removed."""
     try:
-        await hass.async_add_executor_job(_remove, Path(hass.config.config_dir))
+        removed = await hass.async_add_executor_job(_remove, Path(hass.config.config_dir))
     except OSError as err:  # pragma: no cover
         _LOGGER.debug("openGym: could not remove Assist sentences (%s)", err)
+        return
+    if removed and hass.services.has_service("conversation", "reload"):
+        for lang in removed:
+            await hass.services.async_call("conversation", "reload", {"language": lang}, blocking=False)

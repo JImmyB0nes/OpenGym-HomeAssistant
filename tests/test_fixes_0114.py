@@ -40,9 +40,6 @@ class MuscleDays(unittest.TestCase):
     """The break must wait for *all* map slugs, not the 14 entity groups."""
 
     def test_muscle_from_old_workout_is_not_999(self):
-        # 1012 (shoulder press) also credits triceps/traps/abs; 1010 is the
-        # leg compound. Recent sessions only cover 1012, so the loop used to
-        # stop before it ever reached the leg day.
         workouts = [
             {"d": (MONDAY + timedelta(days=6)).isoformat(), "entries":
                 [{"id": "1012", "sets": [{"w": 40, "r": 8, "done": True}]}]},
@@ -56,19 +53,16 @@ class MuscleDays(unittest.TestCase):
                 [{"id": "1012", "sets": [{"w": 40, "r": 8, "done": True}]}]},
             {"d": (MONDAY + timedelta(days=1)).isoformat(), "entries":
                 [{"id": "1012", "sets": [{"w": 40, "r": 8, "done": True}]}]},
-            # the only leg day, long ago
             {"d": (MONDAY - timedelta(days=120)).isoformat(), "entries":
                 [{"id": "1010", "sets": [{"w": 100, "r": 5, "done": True}]}]},
         ]
         days = state_with(*workouts).muscle_days(SUNDAY)
-        self.assertEqual(days["gluteal"], 126)   # trained in the old leg day
+        self.assertEqual(days["gluteal"], 126)
         self.assertEqual(days["hamstring"], 126)
-        self.assertEqual(days["deltoids"], 0)    # trained today
-        self.assertEqual(days["biceps"], 999)    # never trained
+        self.assertEqual(days["deltoids"], 0)
+        self.assertEqual(days["biceps"], 999)
 
     def test_last_days_view_follows(self):
-        # muscle_last_days is keyed by openGym's own slugs (incl. `forearm`);
-        # the two views must agree about which muscles were ever trained.
         workouts = [
             {"d": (MONDAY + timedelta(days=1)).isoformat(), "entries":
                 [{"id": "1012", "sets": [{"w": 40, "r": 8, "done": True}]}]},
@@ -104,7 +98,7 @@ class TrackedWeekSets(unittest.TestCase):
 
     def test_raw_counts_extra_slugs(self):
         raw = self.state.week_sets(SUNDAY)
-        self.assertIn("obliques", raw)          # no weekly_sets_* entity for it
+        self.assertIn("obliques", raw)
         self.assertEqual(round(sum(raw.values()), 4), 9.8)
 
     def test_tracked_folds_into_the_entity_groups(self):
@@ -112,19 +106,15 @@ class TrackedWeekSets(unittest.TestCase):
         tracked = self.state.tracked_week_sets(SUNDAY)
         self.assertEqual(set(tracked), set(MUSCLES))
         self.assertEqual(round(sum(tracked.values()), 4), 9.4)
-        # nothing is lost: every raw slug lands in exactly one tracked group
         self.assertEqual(round(sum(raw.values()), 4), round(sum(tracked.values()), 4) + raw["obliques"])
 
     def test_history_total_matches_the_sensors(self):
         hist = self.state.week_history(SUNDAY)
         cur = hist[-1]
         self.assertEqual(cur["sets"], round(sum(self.state.tracked_week_sets(SUNDAY).values()), 1))
-        # per-muscle detail keeps openGym's full map, so nothing disappears
         self.assertIn("obliques", cur["muscles"])
 
     def test_forearm_alias_is_not_double_counted(self):
-        # openGym spells forearms `forearm` (1013 credits it 0.4); the group
-        # must appear once and fold into `forearms`, not leak as `forearm`.
         state = OpenGymState({"workouts": [
             {"d": MONDAY.isoformat(), "entries": [
                 {"id": "1013", "sets": [{"w": 30, "r": 10, "done": True}]}]}]})
@@ -141,17 +131,13 @@ class FlowWiring(unittest.TestCase):
 
     def test_options_flow_keeps_its_own_entry_reference(self):
         src = (COMP / "config_flow.py").read_text()
-        # core calls async_get_options_flow(entry) -> we must forward it
         factory = src[src.index("def async_get_options_flow"):src.index("class OpenGymOptionsFlow")]
         self.assertIn("OpenGymOptionsFlow(config_entry)", factory)
-        # and the flow must read its options through that reference
         flow = src[src.index("class OpenGymOptionsFlow"):]
         self.assertIn("def __init__(self, config_entry: ConfigEntry)", flow)
         self.assertIn("self.entry.options.get(", flow)
-        # the deprecated base would also work, but core logs it as a problem
         self.assertNotIn("from homeassistant.config_entries import (\n    ConfigEntry,\n    ConfigFlow,\n    OptionsFlowWithConfigEntry", src)
         self.assertNotIn("class OpenGymOptionsFlow(OptionsFlowWithConfigEntry)", src)
-        # nothing may read the property the old core lacks
         self.assertNotIn("self.config_entry.options", src)
 
 class DeviceTriggerDefaults(unittest.TestCase):
@@ -162,8 +148,6 @@ class DeviceTriggerDefaults(unittest.TestCase):
 
 class LogbookIcon(unittest.TestCase):
     def test_unknown_event_type_does_not_raise(self):
-        # An openGym release that adds an event type must not raise KeyError
-        # while formatting the logbook line.
         src = (COMP / "logbook.py").read_text()
         self.assertIn('LOGBOOK_ICONS.get(og_type, "mdi:dumbbell")', src)
 

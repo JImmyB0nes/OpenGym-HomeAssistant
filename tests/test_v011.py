@@ -11,7 +11,7 @@ coord = stub_ha.setup()
 OpenGymState = coord.OpenGymState
 logic = coord.logic
 
-TODAY = date(2026, 11, 18)  # Wednesday
+TODAY = date(2026, 11, 18)
 
 
 class Logbook(unittest.TestCase):
@@ -65,7 +65,6 @@ class Speech(unittest.TestCase):
 
 class DayRoutine(unittest.TestCase):
     def doc(self):
-        # TODAY is a Wednesday = openGym weekday 3
         return {"routines": [{"id": "push"}, {"id": "pull"}], "week": {"3": "push"}, "dayPlan": {}}
 
     def test_override_and_back(self):
@@ -73,7 +72,7 @@ class DayRoutine(unittest.TestCase):
         self.assertEqual(doc["dayPlan"], {TODAY.isoformat(): "pull"})
         doc = logic.set_day_routine(doc, TODAY, None)
         self.assertEqual(doc["dayPlan"], {TODAY.isoformat(): "rest"})
-        doc = logic.set_day_routine(doc, TODAY, "push")  # the weekly plan anyway
+        doc = logic.set_day_routine(doc, TODAY, "push")
         self.assertEqual(doc["dayPlan"], {})
 
     def test_unknown(self):
@@ -89,7 +88,7 @@ def progress_state() -> OpenGymState:
         "unit": "kg", "targetW": 78,
         "bodyweight": [{"d": "2026-10-01", "w": 82.0}, {"d": "2026-11-01", "w": 80.5}, {"d": "2026-11-01", "w": 80.2}],
         "workouts": [bench(TODAY - timedelta(days=21), 80, 8), bench(TODAY - timedelta(days=14), 85, 6, True),
-                     bench(TODAY - timedelta(days=14), 60, 1),  # same day, lighter: day best stays
+                     bench(TODAY - timedelta(days=14), 60, 1),
                      bench(TODAY - timedelta(days=7), 90, 5, True)],
     })
     return s
@@ -101,7 +100,7 @@ class Progress(unittest.TestCase):
         self.assertEqual(s.daily_weights(), [(date(2026, 10, 1), 82.0), (date(2026, 11, 1), 80.2)])
         series = s.exercise_1rm_series("0025")
         self.assertEqual(len(series), 3)
-        self.assertEqual(series[0][1], round(80 * (1 + 8 / 30), 1))  # warm-up ignored
+        self.assertEqual(series[0][1], round(80 * (1 + 8 / 30), 1))
         self.assertEqual(series[1][1], 102.0)
         self.assertEqual(s.top_exercises(), ["0025"])
         self.assertEqual(s.exercise_sessions(), {"0025": 4})
@@ -138,9 +137,9 @@ class ReviewFixes(unittest.TestCase):
         logic.set_weighin(doc, "2026-11-18", 80.0, "kg")
         self.assertEqual(doc["unit"], "lb")
         self.assertEqual(doc["bodyweight"], [{"d": "2026-11-18", "w": 176.4}])
-        logic.set_weighin(doc, "2026-11-18", 175.0)  # no unit: the profile's own
+        logic.set_weighin(doc, "2026-11-18", 175.0)
         self.assertEqual(doc["bodyweight"], [{"d": "2026-11-18", "w": 175.0}])
-        kg = {"bodyweight": []}  # no unit stored: openGym's default kg
+        kg = {"bodyweight": []}
         logic.set_weighin(kg, "2026-11-18", 80.44, None)
         self.assertNotIn("unit", kg)
         self.assertEqual(kg["bodyweight"][0]["w"], 80.4)

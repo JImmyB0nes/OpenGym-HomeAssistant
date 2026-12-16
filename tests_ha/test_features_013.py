@@ -56,7 +56,6 @@ async def test_trainer_view(hass: HomeAssistant, aioclient_mock) -> None:
     assert inactive.state == "on" and inactive.attributes["missed_days"] == 2
     device = dr.async_get(hass).async_get_device(identifiers={("opengym", f"{entry.entry_id}_member_m1")})
     assert device and device.name == "Lena" and device.via_device_id
-    # the connection ends: the member's entities become unavailable
     coordinator = entry.runtime_data.coordinator
     coordinator.members = []
     coordinator.async_update_listeners()
@@ -81,7 +80,6 @@ async def test_goals(hass: HomeAssistant, aioclient_mock) -> None:
     assert await async_setup_component(hass, "intent", {})
     entry = await _setup(hass, aioclient_mock)
     _accept_puts(aioclient_mock)
-    # goal weight: written to openGym's targetW; 0 clears it; nonsense is refused
     assert hass.states.get("number.opengym_goal_weight").state == "78.0"
     await hass.services.async_call("number", "set_value", {"entity_id": "number.opengym_goal_weight", "value": 77.5}, blocking=True)
     assert [c for c in aioclient_mock.mock_calls if c[0] == "PUT"][-1][2]["state"]["targetW"] == 77.5
@@ -89,7 +87,6 @@ async def test_goals(hass: HomeAssistant, aioclient_mock) -> None:
     assert [c for c in aioclient_mock.mock_calls if c[0] == "PUT"][-1][2]["state"]["targetW"] is None
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call("number", "set_value", {"entity_id": "number.opengym_goal_weight", "value": 5}, blocking=True)
-    # weekly goal: follows the plan (push + pull = 2), until set in HA
     goal = hass.states.get("number.opengym_weekly_workout_goal")
     assert goal.state == "2.0" and goal.attributes["source"] == "plan"
     progress = hass.states.get("sensor.opengym_weekly_goal")
@@ -138,7 +135,6 @@ async def test_gym_presence(hass: HomeAssistant, aioclient_mock) -> None:
     hass.bus.async_listen("opengym_workout_started", events.append)
     hass.bus.async_listen("opengym_workout_ended", events.append)
     coordinator = entry.runtime_data.coordinator
-    # already training at start-up: state yes, but no "started" event
     assert hass.states.get("binary_sensor.opengym_training_now").state == "on"
     assert int(hass.states.get("sensor.opengym_workout_duration").state) > 0
     assert not events
@@ -236,7 +232,7 @@ async def test_session_without_fast_tick_and_pruning(hass: HomeAssistant, aiocli
 
     aioclient_mock.get(f"{URL}/api/admin/users", side_effect=users)
     _mock_all(aioclient_mock, links=False)
-    entry = _entry()  # rev_interval 0: no fast tick at all
+    entry = _entry()
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -244,11 +240,10 @@ async def test_session_without_fast_tick_and_pruning(hass: HomeAssistant, aiocli
     assert coordinator._unsub_fast is None
     assert hass.states.get("binary_sensor.opengym_training_now").state == "on"
     live["on"] = False
-    await coordinator.async_refresh()  # same revision: the fast path
+    await coordinator.async_refresh()
     await hass.async_block_till_done()
     assert coordinator.rev_skips >= 1
     assert hass.states.get("binary_sensor.opengym_training_now").state == "off"
-    # admin rights gone, no watch: the session entities are removed on reload
     live["admin"] = False
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()

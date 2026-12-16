@@ -13,12 +13,9 @@ from homeassistant.components import webhook
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
 from homeassistant.const import CONF_URL
 
-# ConfigFlowResult exists only since HA 2024.4; fall back to the generic
-# FlowResult on older installs so importing this module never fails
-# ("Invalid handler specified").
-try:  # HA >= 2024.4
+try:
     from homeassistant.config_entries import ConfigFlowResult
-except ImportError:  # HA < 2024.4
+except ImportError:
     from homeassistant.data_entry_flow import FlowResult as ConfigFlowResult
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.network import NoURLAvailableError
@@ -78,7 +75,6 @@ class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._url: str = ""
         self._token: str | None = None
-        # Pre-generated so the webhook URL can be shown during pairing.
         self._webhook_id = f"{DOMAIN}_{secrets.token_hex(8)}"
 
     def _reauth_entry(self) -> ConfigEntry:
@@ -145,7 +141,7 @@ class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
             except OpenGymError as err:
                 _LOGGER.warning("openGym: %s not reachable: %s", url, err)
                 errors["base"] = "cannot_connect"
-            except Exception:  # noqa: BLE001 — never crash the flow
+            except Exception:  # noqa: BLE001
                 _LOGGER.exception("openGym: unexpected error checking %s", url)
                 errors["base"] = "unknown"
             else:
@@ -171,13 +167,10 @@ class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
             except OpenGymError as err:
                 _LOGGER.warning("openGym: pairing failed: %s", err)
                 errors["base"] = _pair_error(err)
-            except Exception:  # noqa: BLE001 — never crash the flow
+            except Exception:  # noqa: BLE001
                 _LOGGER.exception("openGym: unexpected error while pairing")
                 errors["base"] = "unknown"
             else:
-                # Stable id: the openGym user id, hashed (the pairing token
-                # belongs to the user, so the same account pairs twice aborts
-                # with "already configured" instead of becoming a duplicate).
                 try:
                     me = await OpenGymApiClient(self.hass, self._url, self._token).me()
                     user_id = str((me.get("user") or {}).get("id") or "")
@@ -188,13 +181,10 @@ class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
                         hashlib.sha256(user_id.encode()).hexdigest()[:32]
                     )
                 else:
-                    # id unknown (offline mid-flow): keep pairing possible
                     await self.async_set_unique_id(secrets.token_hex(8))
                 self._abort_if_unique_id_configured()
                 auto_webhook = bool(user_input.get(CONF_AUTO_WEBHOOK))
                 if auto_webhook and not user_input.get(CONF_SECRET, "").strip():
-                    # the integration creates the connection itself; the secret
-                    # arrives with the first setup, not from the user
                     return self.async_create_entry(
                         title=user_input.get(CONF_NAME) or "openGym",
                         data={

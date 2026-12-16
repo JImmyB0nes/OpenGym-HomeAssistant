@@ -21,7 +21,6 @@ from .const import DOMAIN, INTEGRATION_VERSION, MAP_SLUGS
 
 _LOGGER = logging.getLogger(__name__)
 
-# Home Assistant has no ERR_NOT_READY constant; send_error takes any code string.
 ERR_NOT_READY = "not_ready"
 
 
@@ -58,7 +57,7 @@ def ws_detail(
     sensor's attributes) or its `entity_id`; without either the first
     entry answers, as before.
     """
-    from .coordinator import OpenGymDataCoordinator  # local import: avoid cycles
+    from .coordinator import OpenGymDataCoordinator
 
     entry = _resolve_entry(hass, msg.get("entry_id"), msg.get("entity_id"))
     if entry is None or getattr(entry, "runtime_data", None) is None:

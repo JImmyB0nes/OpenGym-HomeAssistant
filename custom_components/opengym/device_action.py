@@ -83,7 +83,6 @@ async def async_call_action_from_config(
             "weight": config["weight"],
             **({"unit": config["unit"]} if config.get("unit") else {}),
             "entry_id": entry.entry_id,
-            # the service schema rejects date=None; only pass a real date
             **({"date": config["date"]} if config.get("date") else {}),
         },
         blocking=True,

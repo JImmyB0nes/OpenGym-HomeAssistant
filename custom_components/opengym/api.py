@@ -118,18 +118,16 @@ class OpenGymApiClient:
                 if resp.content_type and "json" in resp.content_type:
                     return await resp.json()
                 if method == "GET":
-                    # a proxy/login page answering 200 must never read as "empty profile"
                     raise OpenGymConnectionError(
                         f"{method} {path}: expected JSON, got {resp.content_type or 'no content type'}",
                         status=resp.status,
                     )
                 return {}
         except (aiohttp.ClientError, TimeoutError) as err:
-            # aiohttp raises a bare TimeoutError on ClientTimeout(total=...)
             raise OpenGymConnectionError(
                 f"{method} {path}: {err!r}"
             ) from err
-        except ValueError as err:  # malformed JSON / invalid URL
+        except ValueError as err:
             raise OpenGymConnectionError(f"{method} {path}: {err}") from err
 
     async def _optional(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
@@ -146,7 +144,6 @@ class OpenGymApiClient:
                 raise OpenGymFeatureOffError(str(err)) from err
             raise
 
-    # --- bootstrap / auth -------------------------------------------------
 
     async def check_connection(self) -> None:
         """Public endpoint, no auth needed. Raises on unreachable host.
@@ -204,7 +201,6 @@ class OpenGymApiClient:
             },
         )
 
-    # --- state ------------------------------------------------------------
 
     async def get_state(self) -> tuple[dict[str, Any] | None, int]:
         """The whole app state and its server revision."""
@@ -228,7 +224,6 @@ class OpenGymApiClient:
         """`GET /api/nudge-check?date=YYYY-MM-DD` -> {date, done, nudge, rev}."""
         return await self._optional("GET", "/api/nudge-check", params={"date": day})
 
-    # --- push / rest timer ------------------------------------------------
 
     async def start_rest_timer(self, seconds: float, device_id: str | None = None) -> None:
         """`POST /api/push/rest-timer` {seconds, deviceId?} (1..3600 s)."""
@@ -242,7 +237,6 @@ class OpenGymApiClient:
         payload: dict[str, Any] = {"deviceId": device_id} if device_id else {}
         await self._request("POST", "/api/push/rest-timer/cancel", payload=payload)
 
-    # --- coach ------------------------------------------------------------
 
     async def coach_status(self) -> dict[str, Any]:
         """`GET /api/coach/status` (CoachStatus); FeatureOff when the Coach is off."""
@@ -312,7 +306,6 @@ class OpenGymApiClient:
             payload["dismissed"] = True
         await self._optional("POST", "/api/coach/pending/resolve", payload=payload)
 
-    # --- watch ------------------------------------------------------------
 
     async def watch_links(self) -> list[dict[str, Any]]:
         """`GET /api/watch/links` -> the paired watches {id, name, created, seen}."""
@@ -323,7 +316,6 @@ class OpenGymApiClient:
         """`GET /api/watch/events` -> {events, paired, seen}. Read-only peek, never acked."""
         return await self._optional("GET", "/api/watch/events")
 
-    # --- integrations -----------------------------------------------------
 
     async def list_integrations(self) -> dict[str, Any]:
         return await self._request("GET", "/api/integrations")

@@ -31,7 +31,6 @@ async def test_config_flow_unique_id_is_the_user(hass: HomeAssistant, aioclient_
     entry = result["result"]
     assert entry.unique_id == hashlib.sha256(b"u1").hexdigest()[:32]
 
-    # second pairing of the same account: abort, no second entry
     flow = await hass.config_entries.flow.async_init("opengym", context={"source": "user"})
     await hass.config_entries.flow.async_configure(flow["flow_id"], {"url": URL})
     result = await hass.config_entries.flow.async_configure(
@@ -80,11 +79,10 @@ async def test_statistics_import_once_per_history(
 
     monkeypatch.setattr(coord_mod, "async_import_statistics", counting)
     entry = await _setup(hass, aioclient_mock)
-    assert len(calls) == 1  # the first full fetch
+    assert len(calls) == 1
     coordinator = entry.runtime_data.coordinator
-    assert coordinator._stats_digest  # fingerprint remembered
+    assert coordinator._stats_digest
 
-    # a service write: PUT bumps the rev, but the polled history is unchanged
     async def put_effect(method, url, data):
         from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMockResponse
 
@@ -95,7 +93,5 @@ async def test_statistics_import_once_per_history(
     await hass.services.async_call("opengym", "set_rest_day", {"date": "2030-01-02"}, blocking=True)
     await coordinator.async_refresh()
     await hass.async_block_till_done()
-    # the document was fetched again, but its history digest is unchanged:
-    # the statistics import skips it
     assert len(calls) == 1
     assert await hass.config_entries.async_unload(entry.entry_id)

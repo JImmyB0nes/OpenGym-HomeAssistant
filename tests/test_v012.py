@@ -11,7 +11,7 @@ coord = stub_ha.setup()
 OpenGymState = coord.OpenGymState
 logic = coord.logic
 
-TODAY = date(2026, 11, 24)  # Tuesday
+TODAY = date(2026, 11, 24)
 
 
 def done_sets(w, r, n):
@@ -31,7 +31,7 @@ class Recommendation(unittest.TestCase):
         self.assertEqual(rec["kind"], "train")
         self.assertIn("chest", rec["fatigued"])
         self.assertNotIn("chest", rec["muscles"])
-        self.assertEqual(rec["muscles"][0], "upper-back")  # biggest untouched group first
+        self.assertEqual(rec["muscles"][0], "upper-back")
         self.assertEqual((rec["routine"], rec["routine_id"]), ("Pull", "pull"))
         self.assertEqual(logic.recommendation_text(rec, "de"),
                          "Heute ideal: oberer Rücken, Bizeps und Waden. Dazu passt deine Routine Pull.")
@@ -45,7 +45,7 @@ class Recommendation(unittest.TestCase):
         if rec["kind"] == "rest":
             self.assertTrue(logic.recommendation_text(rec, "de").startswith("Heute lieber Pause"))
             self.assertEqual(logic.recommendation_state(rec, "de"), "Pause")
-        else:  # some muscle not hit by the catalogue sample: never recommend a tired one
+        else:
             self.assertFalse(set(rec["muscles"]) & set(rec["fatigued"]))
 
     def test_free_choice_when_targets_met(self):

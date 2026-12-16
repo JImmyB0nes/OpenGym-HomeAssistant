@@ -1,11 +1,3 @@
-// Builds custom_components/opengym/exercises.json.gz from an openGym checkout.
-//
-//   node scripts/build_exercise_db.mjs /path/to/openGym
-//
-// Uses openGym's own catalogue modules, so names and muscle weights are exactly
-// what the app shows: the English title (capitalised like the app's CSS does),
-// the German name pack (catalogue/i18n/de.json) and muscleWeightsOf() per
-// exercise. Format: {"v":1,"ex":{id:[en,de|null,bp,{slug:weight}]},"alias":{id:id}}
 import { readFileSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { join, resolve, dirname } from 'node:path'

@@ -37,8 +37,6 @@ async def async_setup_entry(
         DayDoneSensor(coordinator, entry),
         NudgePendingSensor(coordinator, entry),
     ]
-    # openGym only shares presence with admins: without admin rights the
-    # sensor could never be anything but unavailable, so it is not created.
     if coordinator.is_admin:
         entities.append(ActiveWorkoutSensor(coordinator, entry))
     elif coordinator.is_admin is False:
@@ -52,9 +50,7 @@ async def async_setup_entry(
     if coordinator.is_admin is False and (
         coordinator.watch_supported is False or (coordinator.watch_supported and not coordinator.watch_links)
     ):
-        # no live presence and no watch: these come back by themselves once possible
         prune_entities(hass, entry, "binary_sensor", ("training_now",))
-    # (0.13) "training now": live presence (admin) or a paired watch
     session_added = False
     known_members: set[str] = set()
 
@@ -147,7 +143,6 @@ class ActiveWorkoutSensor(CoordinatorEntity[OpenGymDataCoordinator], BinarySenso
         return {
             **attrs,
             "name": presence.get("name"),
-            # kept from 0.9: "x/y" strings
             "exercise": f"{(presence.get('exIdx') or 0) + 1}/{presence.get('exTotal') or 0}",
             "sets": f"{presence.get('setsDone') or 0}/{presence.get('setsTotal') or 0}",
             **progress,
@@ -311,7 +306,6 @@ class TrainingNowSensor(CoordinatorEntity[OpenGymDataCoordinator], BinarySensorE
 
     @property
     def available(self) -> bool:
-        # admin rights gone / watch unpaired: unavailable now, removed at the next start
         return self.coordinator.last_update_success and self.coordinator.session_trackable
 
     @property

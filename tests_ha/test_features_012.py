@@ -97,7 +97,6 @@ async def test_event_entities_follow_webhooks(hass: HomeAssistant, aioclient_moc
     assert st.state != "unknown"
     assert st.attributes["event_type"] == "workout_finished"
     assert st.attributes["name"] == "Push" and st.attributes["volume"] == 12400 and st.attributes["sets"] == 18
-    # the other event entities did not fire
     assert hass.states.get(ids["weigh_in"]).state == "unknown"
     await client.post(f"/api/webhook/{WEBHOOK_ID}", json={
         "version": 1, "id": "dlv2", "type": "weighin.logged", "test": True,
@@ -143,7 +142,7 @@ async def test_coach_ask_service(hass: HomeAssistant, aioclient_mock, monkeypatc
         "opengym", "coach_ask", {"question": "Beine", "lang": "de"}, blocking=True, return_response=True)
     assert res["status"] == "answered" and res["answer"] == "Ja, Beine passt heute.", res
     assert _calls(aioclient_mock, "POST", "/api/coach/ask")[-1][2] == {"text": "Beine", "lang": "de"}
-    assert server.resolved == 1  # read here -> cleared, the app's Coach screen is free again
+    assert server.resolved == 1
     await hass.async_block_till_done()
     assert events and events[0].data["answer"] == "Ja, Beine passt heute."
     coach = hass.states.get(ids["coach_event"])
@@ -172,7 +171,7 @@ async def test_coach_late_answer_becomes_notification(hass: HomeAssistant, aiocl
     res = await hass.services.async_call(
         "opengym", "coach_ask", {"question": "Beine", "wait": 0, "notify": True}, blocking=True, return_response=True)
     assert res == {"job_id": "a1b2c3d4e5f60718", "status": "pending"}
-    server.polls = 99  # the Coach finishes later
+    server.polls = 99
     await entry.runtime_data.coordinator._async_fast_tick()
     await hass.async_block_till_done()
     from homeassistant.components import persistent_notification
@@ -194,7 +193,6 @@ async def test_coach_refusal_and_failure(hass: HomeAssistant, aioclient_mock, mo
     assert res["status"] == "failed" and res["error"] == "Tageslimit erreicht"
     assert hass.states.get(_ids(hass, entry)["coach_event"]).attributes["event_type"] == "failed"
     assert await hass.config_entries.async_unload(entry.entry_id)
-    # 409 busy: openGym's own message reaches the user
     aioclient_mock.clear_requests()
     aioclient_mock.post(f"{URL}/api/coach/ask", status=409, headers=H,
                         json={"error": "the Coach is already thinking about your training", "code": "busy"})
@@ -225,7 +223,7 @@ async def test_auto_debrief_after_new_workout(hass: HomeAssistant, aioclient_moc
     server = CoachServer(polls_until_done=1)
     entry = await _setup_coach(hass, aioclient_mock, monkeypatch, server, options={"coach_auto_debrief": True})
     coordinator = entry.runtime_data.coordinator
-    assert not _calls(aioclient_mock, "POST", "/api/coach/debrief")  # nothing new at startup
+    assert not _calls(aioclient_mock, "POST", "/api/coach/debrief")
     newer = _state()
     newer["workouts"].append({"id": "w-new", "d": TODAY.isoformat(), "name": "Pull", "vol": 3000, "entries": []})
     aioclient_mock.clear_requests()

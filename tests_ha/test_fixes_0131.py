@@ -18,8 +18,8 @@ def _number_extra(value: float) -> dict:
 
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 @pytest.mark.parametrize(("source", "stored", "expected"), [
-    ("home_assistant", 4.0, "4.0"),  # a goal set in HA survives a restart
-    ("plan", 3.0, "2.0"),            # "follow the plan" (0) stays the plan: push + pull = 2
+    ("home_assistant", 4.0, "4.0"),
+    ("plan", 3.0, "2.0"),
 ])
 async def test_weekly_goal_after_restart(hass: HomeAssistant, aioclient_mock, source, stored, expected) -> None:
     mock_restore_cache_with_extra_data(hass, [(State(GOAL, str(stored), {"source": source}), _number_extra(stored))])
@@ -43,7 +43,7 @@ async def _tools(hass, language="de"):
 async def test_muscle_tool_rows_and_overrides(hass: HomeAssistant, aioclient_mock) -> None:
     entry = await _setup(hass, aioclient_mock)
     state = entry.runtime_data.coordinator.data
-    state.raw["muscleTargets"] = {"chest": [12, 22]}  # user override in openGym
+    state.raw["muscleTargets"] = {"chest": [12, 22]}
     call = await _tools(hass)
     rows = {r["muscle"]: r for r in (await call("opengym_muscle_status"))["muscles"]}
     assert rows["chest"]["weekly_target"] == [12, 22]
@@ -75,7 +75,7 @@ async def test_session_entities_unavailable_once_untrackable(hass: HomeAssistant
     entry = await _setup(hass, aioclient_mock, links=False)
     coordinator = entry.runtime_data.coordinator
     assert hass.states.get("binary_sensor.opengym_training_now").state != "unavailable"
-    coordinator.is_admin = False  # admin rights withdrawn while running
+    coordinator.is_admin = False
     coordinator.async_update_listeners()
     await hass.async_block_till_done()
     assert hass.states.get("binary_sensor.opengym_training_now").state == "unavailable"
@@ -95,10 +95,10 @@ async def test_card_data_not_recorded(recorder_mock, hass: HomeAssistant, aiocli
     await hass.async_block_till_done()
     await async_wait_recording_done(hass)
     live = hass.states.get("sensor.opengym_muscle_balance").attributes
-    assert "day_view" in live and "history" in live  # the cards still get everything
+    assert "day_view" in live and "history" in live
     hist = await recorder_mock.async_add_executor_job(
         get_significant_states, hass, start, None, ["sensor.opengym_muscle_balance"])
     recorded = hist["sensor.opengym_muscle_balance"][-1].attributes
     assert "day_view" not in recorded and "history" not in recorded and "trends" not in recorded
-    assert "week_start" in recorded  # small attributes are kept
+    assert "week_start" in recorded
     assert await hass.config_entries.async_unload(entry.entry_id)

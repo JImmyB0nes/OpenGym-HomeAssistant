@@ -139,12 +139,8 @@ PLATFORMS: list[Platform] = [
     Platform.EVENT,
 ]
 
-# PUT /api/data conflict retries before giving up (409 hands back the fresh doc)
 MAX_WRITE_ATTEMPTS = 4
 
-# ``ConfigEntry[...]`` as a subscripted generic requires HA >= 2024.6
-# (ConfigEntry became Generic there). Keep the parameterized alias for
-# type checkers only, so importing this module never fails on older cores.
 OpenGymConfigEntry = ConfigEntry
 if TYPE_CHECKING:
     OpenGymConfigEntry = ConfigEntry["OpenGymRuntime"]  # type: ignore[misc]
@@ -158,9 +154,7 @@ class OpenGymRuntime:
         self.entry = entry
         self.client = OpenGymApiClient(hass, entry.data[CONF_URL], entry.data.get(CONF_TOKEN))
         self.coordinator = OpenGymDataCoordinator(hass, entry, self.client)
-        # options this runtime was built with (the update listener compares)
         self.options: dict[str, Any] = dict(entry.options)
-        # delivery ids already handled (retries carry the same id)
         self._seen_deliveries: deque[str] = deque(maxlen=200)
 
     async def async_setup(self) -> None:
@@ -171,6 +165,9 @@ class OpenGymRuntime:
         "Handler is already defined!".
         """
         await self.coordinator.async_config_entry_first_refresh()
+
+    def register_webhook(self) -> None:
+        """Last step of the setup: a failure before it leaves nothing registered."""
         webhook.async_register(
             self.hass,
             DOMAIN,
@@ -220,7 +217,7 @@ class OpenGymRuntime:
                 continue
             await self.coordinator.async_refresh()
             return result
-        raise HomeAssistantError(  # pragma: no cover - loop always returns/raises
+        raise HomeAssistantError(  # pragma: no cover
             translation_domain=DOMAIN, translation_key="write_conflict"
         )
 
@@ -229,8 +226,8 @@ class OpenGymRuntime:
     ) -> None:
         """Handle an incoming openGym webhook delivery."""
         try:
-            raw = await request.text()
-            payload = json.loads(raw)
+            body = await request.read()
+            payload = json.loads(body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             _LOGGER.warning("openGym webhook: invalid body, ignoring")
             return
@@ -240,7 +237,7 @@ class OpenGymRuntime:
 
         secret = self.entry.data.get(CONF_SECRET) or ""
         if secret and not verify_signature(
-            secret, raw.encode(), request.headers.get(HEADER_SIGNATURE, "")
+            secret, body, request.headers.get(HEADER_SIGNATURE, "")
         ):
             _LOGGER.warning("openGym webhook: signature check failed, rejecting delivery")
             return
@@ -254,9 +251,6 @@ class OpenGymRuntime:
             _LOGGER.debug("openGym webhook: ignoring unknown type %s", event_type)
             return
 
-        # openGym delivers "at least once" and retries with the same delivery
-        # id: one delivery must trigger automations, logbook and the event
-        # entity only once.
         delivery_id = payload.get("id")
         if isinstance(delivery_id, (str, int)) and str(delivery_id):
             if str(delivery_id) in self._seen_deliveries:
@@ -288,7 +282,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def handle_log_weighin(call: ServiceCall) -> None:
         """Write a weigh-in into openGym's state document."""
         weight: float = call.data["weight"]
-        # no unit given: the weight is in the profile's own unit
         unit: str | None = call.data.get("unit")
         day: str = str(call.data.get("date") or dt_util.now().date())
         runtime: OpenGymRuntime = _entry_for_call(hass, call).runtime_data
@@ -426,7 +419,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="no_webhook_connection"
             )
-        # this entry's own connection (another HA or hook may come first in the list)
         ours = logic.our_connections(webhook_conns, entry.data.get(CONF_WEBHOOK_ID))
         if not ours:
             raise ServiceValidationError(
@@ -657,12 +649,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         )
         hass.data.setdefault("_opengym_services", set()).add(DOMAIN)
 
-    # WebSocket commands for the bundled card (detail panels, version check).
     async_setup_ws(hass)
-    # (0.13) openGym tools for AI conversation agents
     async_setup_llm_api(hass)
 
-    # Serve and register the bundled muscle card (once per HA start).
     if hass.state == CoreState.running:
         async_schedule_frontend(hass)
     else:
@@ -680,10 +669,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenGymConfigEntry) -> b
     await runtime.async_setup()
     entry.runtime_data = runtime
 
-    # One-time: create the webhook connection in openGym (opt-in via config flow).
-    # AUTO_WEBHOOK is cleared in every success path — otherwise a connect that
-    # answers without a secret would run again on every reload and create a
-    # duplicate connection in openGym.
     if entry.data.get(CONF_AUTO_WEBHOOK):
         try:
             secret = await runtime.async_connect_webhook()
@@ -693,8 +678,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenGymConfigEntry) -> b
             )
             _LOGGER.info("openGym: webhook connection created in openGym")
             if not secret:
-                # The connection exists, but deliveries arrive unsigned: keep
-                # it, tell the user instead of pretending everything is fine.
                 ir.async_create_issue(
                     hass,
                     DOMAIN,
@@ -710,8 +693,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenGymConfigEntry) -> b
                 err,
             )
     elif not entry.data.get(CONF_SECRET):
-        # An entry that was set up without a secret at all (or lost it): the
-        # same warning, so unauthenticated deliveries are never silent.
         ir.async_create_issue(
             hass,
             DOMAIN,
@@ -723,7 +704,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenGymConfigEntry) -> b
     else:
         ir.async_delete_issue(hass, DOMAIN, f"webhook_unauthenticated_{entry.entry_id}")
 
-    # Persist a possibly renewed Bearer token (openGym rotates it at /api/me).
     if token := runtime.client.token:
         if entry.data.get(CONF_TOKEN) != token:
             hass.config_entries.async_update_entry(
@@ -736,16 +716,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenGymConfigEntry) -> b
         )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    # Assist: install (or, when switched off, remove) the voice sentences
     if entry.options.get(CONF_ASSIST_SENTENCES, DEFAULT_ASSIST_SENTENCES):
         hass.async_create_task(async_install_sentences(hass), name="openGym Assist sentences")
     elif not _others_want_sentences(hass, entry):
         hass.async_create_task(async_remove_sentences(hass), name="openGym Assist sentences")
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
-    # (1) fast tick: revision check + live presence / watch / Coach job
     runtime.coordinator.async_start_fast_tick(
         int(entry.options.get(CONF_REV_INTERVAL, DEFAULT_REV_INTERVAL))
     )
+    runtime.register_webhook()
     return True
 
 
