@@ -35,7 +35,7 @@ async def async_setup_entry(
     if not coordinator.coach_enabled:
         if coordinator.coach_enabled is False:
             prune_entities(hass, entry, "button", ("coach_accept", "coach_reject"))
-        return  # Coach off on this instance: no buttons, no errors
+        return
     async_add_entities([
         CoachAcceptButton(coordinator, entry),
         CoachRejectButton(coordinator, entry),
@@ -133,5 +133,4 @@ class CoachRejectButton(_CoachButton):
             ids = [str(c.get("id")) for c in pending.get("changes") or [] if isinstance(c, dict)]
             await self._resolve(accepted=[], rejected=ids)
         else:
-            # a plan (create) or a debrief: dismiss it as a whole
             await self._resolve(dismissed=True)

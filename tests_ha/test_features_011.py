@@ -52,7 +52,6 @@ async def test_german_names(hass: HomeAssistant, aioclient_mock) -> None:
     await hass.config.async_update(language="de")
     entry = await _setup(hass, aioclient_mock)
     ids = _ids(hass, entry)
-    # German UI, English entity ids
     assert ids["worked_out_today"] == "binary_sensor.opengym_worked_out_today"
     assert hass.states.get(ids["worked_out_today"]).name == "openGym Heute trainiert"
     assert hass.states.get(ids["rest_duration"]).name == "openGym Pausentimer-Dauer"
@@ -98,13 +97,11 @@ async def test_assist_intents(hass: HomeAssistant, aioclient_mock) -> None:
     week = await ask("OpenGymWeekSummary", language="de")
     assert week == "Diese Woche: 1 Training, 5.000 kg Volumen." or "noch nicht" in week, week
     assert "Push" in await ask("OpenGymLastWorkout")
-    # log weight: "80 komma 4" -> PUT with today's weigh-in
     answer = await ask("OpenGymLogWeight", {"weight": "80 komma 4"}, language="de")
     assert answer.startswith("80,4 kg eingetragen."), answer
     body = _last_put(aioclient_mock)["state"]
     assert {"d": TODAY.isoformat(), "w": 80.4} in body["bodyweight"]
     assert await ask("OpenGymLogWeight", {"weight": "viel"}) == "I did not understand the weight."
-    # rest timer from voice uses the number entity's value when no seconds are given
     assert await ask("OpenGymStartRestTimer", {"minutes": 2}) == "Rest timer started for 120 seconds."
     assert _calls(aioclient_mock, "POST", "/api/push/rest-timer")[-1][2] == {"seconds": 120}
     assert await ask("OpenGymCancelRestTimer") == "Rest timer stopped."
@@ -119,10 +116,8 @@ async def test_sentences_installed_and_removed(hass: HomeAssistant, aioclient_mo
     assert target.exists()
     text = target.read_text("utf-8")
     assert text.startswith("# managed-by: opengym") and "OpenGymNextWorkout" in text
-    # a file the user took over (marker removed) is never touched
     own = Path(hass.config.path("custom_sentences", "en", "opengym.yaml"))
     own.write_text("# mine\nlanguage: en\n", "utf-8")
-    # switching the option off removes our (managed) file only
     flow = await hass.config_entries.options.async_init(entry.entry_id)
     await hass.config_entries.options.async_configure(flow["flow_id"], {
         "poll_interval": 15, "rev_interval": 0, "max_heart_rate": 190,
@@ -139,14 +134,12 @@ async def test_number_and_select(hass: HomeAssistant, aioclient_mock) -> None:
     entry = await _setup(hass, aioclient_mock)
     ids = _ids(hass, entry)
     _accept_puts(aioclient_mock)
-    # number follows openGym's restSec until changed in HA
     assert hass.states.get(ids["rest_duration"]).state == "120.0"
     await hass.services.async_call("number", "set_value", {"entity_id": ids["rest_duration"], "value": 75}, blocking=True)
     assert hass.states.get(ids["rest_duration"]).state == "75.0"
     await hass.services.async_call("opengym", "start_rest_timer", {}, blocking=True)
     assert _calls(aioclient_mock, "POST", "/api/push/rest-timer")[-1][2] == {"seconds": 75}
     assert hass.states.get(ids["next_session"]).attributes["rest_sec"] == 75
-    # select: today's routine from the weekly plan, options = routines + rest
     sel = hass.states.get(ids["today_routine"])
     assert sel.state == "Push"
     assert sel.attributes["options"] == ["Push", "Pull", "rest"]
@@ -154,7 +147,6 @@ async def test_number_and_select(hass: HomeAssistant, aioclient_mock) -> None:
     assert _last_put(aioclient_mock)["state"]["dayPlan"] == {TODAY.isoformat(): "pull"}
     await hass.services.async_call("select", "select_option", {"entity_id": ids["today_routine"], "option": "rest"}, blocking=True)
     assert _last_put(aioclient_mock)["state"]["dayPlan"] == {TODAY.isoformat(): "rest"}
-    # picking what the weekly plan has anyway drops the override
     await hass.services.async_call("select", "select_option", {"entity_id": ids["today_routine"], "option": "Push"}, blocking=True)
     assert _last_put(aioclient_mock)["state"]["dayPlan"] == {}
     assert await hass.config_entries.async_unload(entry.entry_id)
@@ -228,7 +220,6 @@ async def test_assist_sentences_end_to_end(hass: HomeAssistant, aioclient_mock) 
     assert (await say("Starte 90 Sekunden Pause", "de")) == "Pausentimer für 90 Sekunden gestartet."
     assert (await say("stop the rest timer", "en")) == "Rest timer stopped."
     assert "Training" in await say("Wie oft habe ich diese Woche trainiert", "de")
-    # every documented example must reach openGym, not a built-in intent
     ours = ("Dein ", "Diese Woche", "Pausentimer", "eingetragen", "Your ", "This week", "Rest timer", "Logged")
     for text, lang in (
         ("Was ist mein nächstes Training", "de"), ("Wann muss ich wieder trainieren", "de"),
@@ -243,7 +234,6 @@ async def test_assist_sentences_end_to_end(hass: HomeAssistant, aioclient_mock) 
     ):
         answer = await say(text, lang)
         assert any(marker in answer for marker in ours), (text, answer)
-    # a weight in pounds on a kg profile is converted before it is stored
     assert (await say("I weigh 176.5 pounds", "en")).startswith("Logged 80.1 kg")
     assert await hass.config_entries.async_unload(entry.entry_id)
 
@@ -256,7 +246,7 @@ async def test_readme_entity_ids_exist(hass: HomeAssistant, aioclient_mock) -> N
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text("utf-8")
     domains = "sensor|binary_sensor|calendar|update|button|number|select"
     mentioned = set(re.findall(rf"\b(?:{domains})\.opengym_[a-z0-9_]+\b", readme))
-    mentioned -= {"update.opengym_opengym_instanz"}  # documented as the pre-0.11 id
+    mentioned -= {"update.opengym_opengym_instanz"}
     entry = await _setup(hass, aioclient_mock)
     created = set(_ids(hass, entry).values())
     missing = sorted(mentioned - created)
@@ -271,14 +261,12 @@ async def test_review_fixes(hass: HomeAssistant, aioclient_mock, hass_ws_client)
     entry = await _setup(hass, aioclient_mock)
     ids = _ids(hass, entry)
     _accept_puts(aioclient_mock)
-    # weigh-in service without a unit: the profile's unit, never rewritten
     await hass.services.async_call("opengym", "log_weighin", {"weight": 80.4}, blocking=True)
     body = _last_put(aioclient_mock)["state"]
     assert body["unit"] == "kg" and {"d": TODAY.isoformat(), "w": 80.4} in body["bodyweight"]
     await hass.services.async_call("opengym", "log_weighin", {"weight": 176.5, "unit": "lb"}, blocking=True)
     body = _last_put(aioclient_mock)["state"]
     assert body["unit"] == "kg" and {"d": TODAY.isoformat(), "w": 80.1} in body["bodyweight"]
-    # websocket before data: a clean error instead of an AttributeError
     coord = entry.runtime_data.coordinator
     saved, coord.data = coord.data, None
     client = await hass_ws_client(hass)
@@ -287,11 +275,9 @@ async def test_review_fixes(hass: HomeAssistant, aioclient_mock, hass_ws_client)
         res = await client.receive_json()
         assert not res["success"] and res["error"]["code"] == "not_ready", res
     coord.data = saved
-    # the rest-timer number marks where its value comes from
     assert hass.states.get(ids["rest_duration"]).attributes["source"] == "opengym"
     await hass.services.async_call("number", "set_value", {"entity_id": ids["rest_duration"], "value": 60}, blocking=True)
     assert hass.states.get(ids["rest_duration"]).attributes["source"] == "home_assistant"
-    # weekly counters are measurements (they reset every Monday)
     assert hass.states.get(ids["week_workouts"]).attributes["state_class"] == "measurement"
     assert await hass.config_entries.async_unload(entry.entry_id)
 
@@ -317,7 +303,6 @@ async def test_weight_sentences_do_not_hijack(hass: HomeAssistant, aioclient_moc
         speech = result.response.speech.get("plain", {}).get("speech", "")
         assert "weight" not in speech.lower() and "gewicht" not in speech.lower(), (text, speech)
     assert len([c for c in aioclient_mock.mock_calls if c[0] == "PUT"]) == n_puts
-    # the real thing still works
     result = await conversation.async_converse(hass, "Trag mein Gewicht von 80 Kilo ein", None, Context(), language="de")
     assert result.response.speech["plain"]["speech"].startswith("80 kg eingetragen")
     result = await conversation.async_converse(hass, "log my weight as 80.4", None, Context(), language="en")
@@ -331,7 +316,7 @@ async def test_today_follows_home_assistant_time_zone(hass: HomeAssistant, aiocl
     from test_smoke import _mock_all, _entry, _state
 
     await hass.config.async_set_time_zone("Europe/Berlin")
-    freezer.move_to("2026-11-16T23:30:00+00:00")  # Tuesday 00:30 in Berlin, Monday in UTC
+    freezer.move_to("2026-11-16T23:30:00+00:00")
     doc = _state()
     doc["workouts"] = [{"d": "2026-11-17", "name": "Push", "vol": 1000, "entries": []}]
     aioclient_mock.get(f"{URL}/api/data", headers=H, json={"state": doc, "rev": 7})

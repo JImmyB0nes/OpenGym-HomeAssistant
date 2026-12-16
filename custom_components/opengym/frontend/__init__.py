@@ -12,7 +12,6 @@ import logging
 from pathlib import Path
 from typing import Any
 
-# StaticPathConfig exists since HA 2024.7 (hacs.json requires 2024.11).
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_call_later
@@ -23,10 +22,7 @@ _LOGGER = logging.getLogger(__name__)
 
 FRONTEND_DIR = Path(__file__).parent
 
-# hass.data key of Lovelace's LovelaceData (HassKey "lovelace" in current HA).
 LOVELACE_DATA_KEY = "lovelace"
-# Give up after this many 30 s retries (YAML-mode dashboards never get a
-# writable resource collection, so retrying forever only spams the loop).
 MAX_ATTEMPTS = 20
 
 
@@ -36,7 +32,6 @@ def _resources(hass: HomeAssistant) -> Any | None:
     if data is None:
         return None
     collection = getattr(data, "resources", None)
-    # YAML collections are read-only for us; nothing to register there.
     if collection is None or not hasattr(collection, "async_create_item"):
         return None
     return collection
@@ -52,7 +47,7 @@ async def _register_path(hass: HomeAssistant) -> None:
 
 
 async def _register_modules(hass: HomeAssistant, resources: Any) -> None:
-    await resources.async_get_info()  # ensure loaded from storage
+    await resources.async_get_info()
     for module in JSMODULES:
         url = f"{URL_BASE}/{module['filename']}"
         wanted = f"{url}?v={module['version']}"
@@ -98,7 +93,7 @@ def async_schedule_frontend(hass: HomeAssistant) -> None:
             return
         try:
             await _register_modules(hass, resources)
-        except Exception:  # noqa: BLE001 — never break setup over UI wiring
+        except Exception:  # noqa: BLE001
             _LOGGER.exception("openGym: could not register the muscle card resource")
 
     async_call_later(hass, 1, _attempt)

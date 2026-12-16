@@ -1,50 +1,6 @@
-/**
- * openGym Cards — Muskelbalance und Trainingswoche live im Dashboard.
- *
- * Drei Karten, ein Modul (keine externen Abhängigkeiten, CSP-sicher):
- *
- *   type: custom:opengym-muscle-card
- *   entity: sensor.opengym_muscle_balance   # Default, darf weggelassen werden
- *   title: Muskelbalance       # eigener Titel (Default: übersetzt)
- *   body: male | female        # Körpermodell (Default male)
- *   mode: sets | recovery | strength | planned
- *   show_stats: true           # Kennzahlen (Sätze, Volumen, Serie, Zuletzt, PRs, Puls, Gewicht)
- *   show_list: true            # Muskelliste unter der Karte
- *   list_limit: 8              # Zeilen bis „Alle anzeigen“ (0 = alle)
- *   show_week: true            # Wochenzeile mit Pfeil-Navigation
- *   show_legend: true          # Farblegende unter der Körperkarte
- *   show_heatmap: true         # 12-Wochen-Trainings-Heatmap
- *   show_detail: true          # Detail-Panel beim Klick auf einen Muskel
- *   show_plan_week: true       # Wochenplan-Leiste im Geplant-Modus
- *   accent: "#a3e635"          # Akzentfarbe (Default: HA-Primärfarbe)
- *
- *   type: custom:opengym-week-card
- *   entity: sensor.opengym_muscle_balance   # Datenlieferant (day_view)
- *   title: Trainingswoche
- *   days: 14                                # Tage ab Montag dieser Woche
- *   accent: "#a3e635"
- *
- *   type: custom:opengym-next-card
- *   entity: sensor.opengym_next_session     # Default
- *   title: Nächstes Training
- *   max_exercises: 6                        # 0 = alle
- *   show_muscles: true                      # Muskel-Chips
- *   show_rest_button: true                  # Knopf „Pausentimer starten“ (opengym.start_rest_timer)
- *
- *   type: custom:opengym-progress-card
- *   entity: sensor.opengym_estimated_1rm    # Default; wählt das openGym-Profil
- *   title: Fortschritt
- *   days: 365                               # Zeitraum (7–3650 Tage)
- *   exercises: 6                            # meistgemachte Übungen als Tabs (1–20)
- *   exercise: "0025"                        # optional: diese Übung vorauswählen (ID)
- *   show_weight: true                       # Gewichtsverlauf mit Ziellinie
- *   show_prs: true                          # Rekord-Zeitleiste
- *   pr_limit: 5                             # Einträge der Zeitleiste
- */
-
 const TAG = "opengym-muscle-card";
 const WEEK_TAG = "opengym-week-card";
-const CARD_VERSION = "0.13.2";
+const CARD_VERSION = "0.13.3";
 const DEFAULT_ENTITY = "sensor.opengym_muscle_balance";
 
 const SLUGS = [
@@ -55,7 +11,6 @@ const SLUGS = [
   "calves", "tibialis",
 ];
 
-// Muskelnamen nach Sprache — Englisch greift als Fallback.
 const NAMES = {
   de: {
     trapezius: "Trapez", deltoids: "Schultern", chest: "Brust", "upper-back": "Oberer Rücken",
@@ -193,10 +148,8 @@ const PROGRESS_TAG = "opengym-progress-card";
 const DEFAULT_PROGRESS_ENTITY = "sensor.opengym_estimated_1rm";
 const PROGRESS_DEFAULTS = { entity: DEFAULT_PROGRESS_ENTITY, days: 365, exercises: 6, show_weight: true, show_prs: true, pr_limit: 5 };
 
-// --- shared helpers ---------------------------------------------------------
-
-let GEO = null;          // geometry cache shared by all cards
-let GEO_PROMISE = null;  // in-flight fetch, so several cards fetch once
+let GEO = null;
+let GEO_PROMISE = null;
 let GEO_FAILED = false;
 
 function geoUrl() {
@@ -226,9 +179,6 @@ function esc(v) { return v == null ? "" : String(v).replace(/[&<>"']/g, (c) => E
 
 function rawLang(hass) { return (hass && (hass.locale?.language || hass.language)) || "de"; }
 
-// openGym keeps an icon *key* in a routine's `emoji` field (frontend/src/lib/glyphs.js), older
-// profiles an emoji. The integration sends the matching `icon`; this table is the fallback for
-// attributes without one. A raw key is never printed.
 const GLYPH_MDI = {
   figureStrength: "mdi:weight-lifter", arm: "mdi:arm-flex", abs: "mdi:human", legs: "mdi:walk",
   pullup: "mdi:human-handsup", dumbbell: "mdi:dumbbell", barbell: "mdi:weight-lifter",
@@ -255,7 +205,7 @@ function routineIcon(o) {
   const base = [...raw].filter((ch) => ch !== "\ufe0f" && ch !== "\u200d")[0];
   return GLYPH_MDI[GLYPH_LEGACY[base]] || "mdi:dumbbell";
 }
-// An exercise's name in the dashboard user's language (the integration sends `names`).
+
 function exName(hass, ex) {
   const n = ex && ex.names;
   if (n && typeof n === "object") return n[langOf(hass)] || n.en || ex.name || "";
@@ -309,7 +259,6 @@ function shortDate(hass, iso, opts = { day: "numeric", month: "short" }) {
   try { return d.toLocaleDateString(rawLang(hass), opts); } catch { return String(iso); }
 }
 
-/** Sibling openGym entity on the same device (by translation_key), else a default id. */
 function sibling(hass, baseEntity, keys, fallbackIds = []) {
   const reg = hass?.entities;
   const keyList = Array.isArray(keys) ? keys : [keys];
@@ -339,7 +288,6 @@ const ICON_PATH = {
 };
 const svgIcon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON_PATH[name]}"/></svg>`;
 
-/** Shared design tokens — every value falls back to the active HA theme. */
 const BASE_CSS = `
   :host { display:block; container-type:inline-size; }
   ha-card {
@@ -391,7 +339,6 @@ const BASE_CSS = `
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 `;
 
-/** Base: shadow DOM, change-detected rendering, focus restore, error states. */
 class OpenGymBase extends HTMLElement {
   constructor() {
     super();
@@ -405,7 +352,7 @@ class OpenGymBase extends HTMLElement {
     this._hass = hass;
     if (!this._cfg) this.setConfig({});
     const sig = this._signature();
-    if (sig === this._sig) return; // nothing relevant changed — keep the DOM (and focus) as is
+    if (sig === this._sig) return;
     this._sig = sig;
     this._render();
   }
@@ -416,7 +363,7 @@ class OpenGymBase extends HTMLElement {
 
   _signature() {
     const st = this._hass?.states || {};
-    // HA replaces a state object on every change, so last_updated is a cheap change marker.
+
     return this._watched().map((id) => {
       const s = id && st[id];
       return s ? `${id}:${s.state}:${s.last_updated}` : `${id}:-`;
@@ -425,7 +372,6 @@ class OpenGymBase extends HTMLElement {
 
   _rerender() { if (!this._hass) return; this._sig = this._signature(); this._render(); }
 
-  /** Swap the shadow DOM, keeping the focused control focused. */
   _paint(html) {
     const key = this.shadowRoot.activeElement?.dataset?.fk;
     this.shadowRoot.innerHTML = html;
@@ -462,8 +408,6 @@ class OpenGymBase extends HTMLElement {
     return st;
   }
 }
-
-// --- Muscle card ---------------------------------------------------------------
 
 class OpenGymMuscleCard extends OpenGymBase {
   static getConfigElement() { return document.createElement("opengym-muscle-card-editor"); }
@@ -507,9 +451,8 @@ class OpenGymMuscleCard extends OpenGymBase {
     return Math.ceil(size);
   }
 
-  // Sections view (HA 2024.11+): full width by default, at least half.
   getGridOptions() { return { columns: 12, min_columns: 6, min_rows: 6 }; }
-  // Older sections view API
+
   getLayoutOptions() { return { grid_columns: 4, grid_min_columns: 2 }; }
 
   connectedCallback() { this.addEventListener("keydown", this._onKey); }
@@ -531,8 +474,6 @@ class OpenGymMuscleCard extends OpenGymBase {
     return [e, ...Object.values(this._ids)];
   }
 
-  // --- data -----------------------------------------------------------------
-
   async _checkVersion() {
     if (this._versionChecked || !this._hass) return;
     this._versionChecked = true;
@@ -544,7 +485,7 @@ class OpenGymMuscleCard extends OpenGymBase {
         this._versionMismatch = true;
         this._rerender();
       }
-    } catch { /* old backend without WS command — stay silent */ }
+    } catch {}
   }
 
   async _loadDetail(muscle) {
@@ -552,7 +493,7 @@ class OpenGymMuscleCard extends OpenGymBase {
     try {
       const conn = this._hass?.connection;
       if (conn && conn.sendMessagePromise) {
-        // entry_id (from the sensor) keeps several openGym profiles apart
+
         const msg = { type: "opengym:detail", muscle };
         const entryId = this._hass.states[this._cfg.entity]?.attributes?.entry_id;
         if (entryId) msg.entry_id = entryId;
@@ -560,7 +501,7 @@ class OpenGymMuscleCard extends OpenGymBase {
         const data = await conn.sendMessagePromise(msg);
         if (this._sel === muscle && data) { this._detailData = data; this._rerender(); }
       }
-    } catch { /* attribute fallback stays visible */ }
+    } catch {}
   }
 
   _detailFallback(muscle, a) {
@@ -631,8 +572,6 @@ class OpenGymMuscleCard extends OpenGymBase {
     const key = slug === "forearm" ? "forearms" : slug.replace(/-/g, "_");
     return sibling(this._hass, this._cfg.entity, [`muscle_${key}`]);
   }
-
-  // --- render ---------------------------------------------------------------
 
   _render() {
     if (!this._hass || !this._cfg) return;
@@ -705,9 +644,7 @@ class OpenGymMuscleCard extends OpenGymBase {
     const cur = this._weekOffset < 0 ? this._histWeek(a) : null;
     const ok = (v) => v != null && v !== "" && !Number.isNaN(Number(v));
     const items = [];
-    // Current week: the entity's own state is the authority (the 14 tracked
-    // groups); the attribute sum would also add serratus/obliques/hip-flexors/
-    // tibialis, which have no weekly_sets_* sensor of their own.
+
     const own = S[this._cfg.entity]?.state;
     const totalSets = cur ? cur.sets
       : own != null && !Number.isNaN(Number(own)) ? Number(own)
@@ -717,7 +654,7 @@ class OpenGymMuscleCard extends OpenGymBase {
     if (ok(vol)) items.push({ label: t.stats.volume, value: `${esc(compact(h, vol))}<small> ${esc(a.unit || "kg")}</small>`, more: cur ? null : ids.volume });
     const wk = cur ? cur.workouts : S[ids.workouts]?.state;
     if (ok(wk)) items.push({ label: t.stats.workouts, value: esc(num(h, wk, 0)), more: cur ? null : ids.workouts });
-    // openGym counts its streak in weeks (lib/streak.js); days only as a fallback
+
     const wstreak = S[ids.weekStreak]?.state;
     const streak = S[ids.streak]?.state;
     if (ok(wstreak)) items.push({ label: t.stats.streak, value: esc(t.stats.weeks(Number(wstreak))), more: ids.weekStreak, hot: Number(wstreak) >= 4 });
@@ -755,7 +692,6 @@ class OpenGymMuscleCard extends OpenGymBase {
     }).join("")}</div>`;
   }
 
-  /** Tiny weight sparkline; a dashed line marks the goal when it is in range. */
   _spark(trend, goal) {
     if (trend.length < 2) return "";
     const W = 72, H = 20, ws = trend.map((p) => Number(p.w));
@@ -996,7 +932,6 @@ class OpenGymMuscleCard extends OpenGymBase {
     root.querySelector(".detail-close")?.addEventListener("click", () => { this._sel = null; this._rerender(); });
     root.querySelector(".retry")?.addEventListener("click", () => { GEO_FAILED = false; this._rerender(); });
 
-    // Body map: hover/focus tooltip; click, Enter or Space selects a muscle.
     const wrap = root.querySelector(".mapwrap");
     const tip = root.querySelector(".tip");
     const show = (g, ev) => {
@@ -1194,8 +1129,6 @@ const MUSCLE_CSS = `
 
 customElements.define(TAG, OpenGymMuscleCard);
 
-// --- Week card -----------------------------------------------------------------
-
 class OpenGymWeekCard extends OpenGymBase {
   static getConfigElement() { return document.createElement("opengym-week-card-editor"); }
   static getStubConfig(hass) { return { ...OpenGymMuscleCard.getStubConfig(hass), days: 7 }; }
@@ -1296,8 +1229,6 @@ const WEEK_CSS = `
 
 customElements.define(WEEK_TAG, OpenGymWeekCard);
 
-// --- Next-workout card ----------------------------------------------------------
-
 class OpenGymNextCard extends OpenGymBase {
   static getConfigElement() { return document.createElement("opengym-next-card-editor"); }
 
@@ -1370,7 +1301,7 @@ class OpenGymNextCard extends OpenGymBase {
     const prog = S[this._ids?.progress];
     const active = prog && prog.attributes?.active && !Number.isNaN(Number(prog.state));
     const rest = S[this._ids?.rest];
-    // 0.10.1: state idle/running, end time in `ends_at` (0.10.0: the state was the timestamp)
+
     const restRaw = rest ? (rest.attributes?.ends_at || (/^\d{4}-/.test(rest.state) ? rest.state : null)) : null;
     const restEnds = restRaw ? new Date(restRaw) : null;
     const restLeft = restEnds ? Math.round((restEnds - Date.now()) / 1000) : 0;
@@ -1439,9 +1370,6 @@ const NEXT_CSS = `
 
 customElements.define(NEXT_TAG, OpenGymNextCard);
 
-// --- Progress card ---------------------------------------------------------------
-
-/** Inline SVG line chart: [{d, v}] -> path + area; optional dashed goal line. */
 function lineChart(points, { goal = null, height = 96, label = "" } = {}) {
   const W = 300, H = height, P = 6;
   const vals = points.map((p) => p.v);
@@ -1497,7 +1425,7 @@ class OpenGymProgressCard extends OpenGymBase {
         exercises: Math.min(20, Math.max(1, Number(this._cfg.exercises) || 6)),
       };
       const data = await conn.sendMessagePromise(msg);
-      if (this._fetchedSig !== sig) return; // a newer fetch is on its way
+      if (this._fetchedSig !== sig) return;
       this._data = data;
       this._error = null;
     } catch (err) {
@@ -1506,7 +1434,6 @@ class OpenGymProgressCard extends OpenGymBase {
     this._paintProgress();
   }
 
-  /** The 1RM sensor is "unknown" until the first weighted set — that is not an outage. */
   _checkEntity() {
     const st = this._hass.states[this._cfg.entity];
     if (!st) { this._paint(this._stateCard("missing", "mdi:help-circle-outline")); return null; }
@@ -1564,7 +1491,7 @@ class OpenGymProgressCard extends OpenGymBase {
     if (c.show_weight !== false && ws.length) {
       const goal = typeof w.goal === "number" ? w.goal : null;
       const diff = goal != null && w.current != null ? Math.round((w.current - goal) * 10) / 10 : null;
-      // like openGym: reached within 0.05 either way, otherwise the distance (to lose or to gain)
+
       const goalTxt = goal == null ? "" : Math.abs(diff) < 0.05 ? tp.atGoal : tp.toGoal(`${num(h, Math.abs(diff))} ${unit}`);
       weight = `<section class="sec">
           <div class="sech"><ha-icon icon="mdi:scale-bathroom"></ha-icon><span>${esc(tp.weight)}</span>
@@ -1643,9 +1570,6 @@ const PROGRESS_CSS = `
 
 customElements.define(PROGRESS_TAG, OpenGymProgressCard);
 
-// --- Editors -------------------------------------------------------------------
-
-/** ha-form based editor; writes only keys the user actually set (keeps YAML tidy). */
 class OpenGymEditorBase extends HTMLElement {
   setConfig(config) {
     this._config = { ...(config || {}) };
@@ -1671,7 +1595,7 @@ class OpenGymEditorBase extends HTMLElement {
         const next = { ...this._config };
         for (const [k, v] of Object.entries(ev.detail.value || {})) {
           if (v === "" || v == null) delete next[k];
-          else if (!(k in this._config) && defaults[k] === v) continue; // untouched default
+          else if (!(k in this._config) && defaults[k] === v) continue;
           else next[k] = v;
         }
         this._config = next;

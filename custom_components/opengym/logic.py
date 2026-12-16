@@ -18,10 +18,9 @@ import re
 from datetime import date, timedelta
 from typing import Any
 
-# --- plan editing ---------------------------------------------------------------
 
 DAY_NOTE_TAGS = ("sick", "travel", "rest", "injured")
-NOTE_MAX = 500  # frontend/src/lib/history.js NOTE_MAX
+NOTE_MAX = 500
 
 
 class PlanEditError(ValueError):
@@ -47,7 +46,6 @@ def planned_routine_id(state: dict[str, Any], day: date) -> str | None:
     rid = plan.get(day.isoformat()) if isinstance(plan, dict) else None
     if rid is None:
         week = state.get("week") or {}
-        # openGym numbers weekdays Sunday=0 .. Saturday=6; a day may hold a list.
         rid = week.get(str((day.weekday() + 1) % 7)) if isinstance(week, dict) else None
         if isinstance(rid, list):
             rid = rid[0] if rid else None
@@ -164,19 +162,14 @@ def set_weighin(
     return state
 
 
-# --- coach ----------------------------------------------------------------------
-
-# Scalar change types Home Assistant applies itself (mirrors coach.js
-# currentValue/CHANGE_APPLY for exactly these). Everything structural
-# (add/remove/swap exercise, reorder, week, plan bundles...) stays in the app.
 COACH_SCALAR_FIELDS = {
     "sets": "sets", "reps": "reps", "repsMin": "repsMin", "repsMax": "repsMax",
     "sec": "sec", "inc": "inc", "exercise-prog": "prog", "warmup": "warmup",
 }
 COACH_ROUTINE_FIELDS = {"rename-routine": "name", "routine-prog": "prog"}
 COACH_APPLICABLE = set(COACH_SCALAR_FIELDS) | set(COACH_ROUTINE_FIELDS)
-COACH_SNAPSHOT_MAX = 3  # coach.js SNAPSHOT_MAX
-ROUTINE_NAME_SEEN = 80  # coach.js ROUTINE_NAME_SEEN
+COACH_SNAPSHOT_MAX = 3
+ROUTINE_NAME_SEEN = 80
 
 
 def coach_accept_mode(pending: dict[str, Any] | None) -> str | None:
@@ -272,7 +265,7 @@ def coach_summary(status: dict[str, Any] | None) -> dict[str, Any]:
     if job:
         state = str(job.get("state") or "running")
         if state not in ("queued", "running"):
-            state = "running"  # any other job state openGym reports is work in progress
+            state = "running"
     elif pending:
         state = "proposal"
     else:
@@ -300,9 +293,7 @@ def coach_summary(status: dict[str, Any] | None) -> dict[str, Any]:
     }
 
 
-# --- heart rate -----------------------------------------------------------------
-
-BPM_MIN, BPM_MAX = 25, 250  # frontend/src/lib/heart-rate.js
+BPM_MIN, BPM_MAX = 25, 250
 HR_ZONES = ((1, 0.50), (2, 0.60), (3, 0.70), (4, 0.80), (5, 0.90))
 
 
@@ -361,9 +352,6 @@ def latest_watch_hr(events: list[dict[str, Any]] | None) -> dict[str, Any] | Non
     return best
 
 
-# --- live workout / rest timer --------------------------------------------------
-
-
 def presence_progress(presence: dict[str, Any] | None) -> dict[str, Any]:
     """Exercise x/y and sets done/total from a Presence snapshot."""
     p = presence or {}
@@ -389,9 +377,6 @@ def clamp_rest_seconds(seconds: float | None, default: float | None) -> int:
     return int(max(1, min(3600, round(float(value)))))
 
 
-# --- stats for the card ---------------------------------------------------------
-
-
 def week_prs(workouts: list[dict[str, Any]], monday: date, today: date) -> int:
     """Personal records set in workouts of this calendar week (`prs` ids)."""
     count = 0
@@ -411,9 +396,6 @@ def weight_trend(bodyweight: list[dict[str, Any]], points: int = 12) -> list[dic
     ]
     rows.sort(key=lambda r: r["d"])
     return rows[-points:]
-
-
-# --- integrations ---------------------------------------------------------------
 
 
 def our_connections(
@@ -438,38 +420,27 @@ def failing_connection(conn: dict[str, Any]) -> bool:
     return conn.get("status") == "attention" or int(conn.get("failed") or 0) > 0
 
 
-# --- routine icons ----------------------------------------------------------------
-#
-# openGym stores an icon *key* in a routine's `emoji` field (frontend/src/lib/glyphs.js),
-# older profiles still an emoji. The app draws its own SVGs for the keys; Home Assistant
-# gets the closest Material Design icon instead, so nothing has to be bundled.
-
 GLYPH_MDI: dict[str, str] = {
-    # Strength
     "figureStrength": "mdi:weight-lifter",
     "arm": "mdi:arm-flex",
     "abs": "mdi:human",
     "legs": "mdi:walk",
     "pullup": "mdi:human-handsup",
-    # Equipment
     "dumbbell": "mdi:dumbbell",
     "barbell": "mdi:weight-lifter",
     "kettlebell": "mdi:kettlebell",
     "plate": "mdi:circle-double",
     "machine": "mdi:cog",
-    # Cardio
     "figureRun": "mdi:run",
     "bike": "mdi:bike",
     "swim": "mdi:swim",
     "boxing": "mdi:boxing-glove",
     "timer": "mdi:timer-outline",
-    # Recovery
     "stretch": "mdi:yoga",
     "moon": "mdi:weather-night",
     "heart": "mdi:heart-pulse",
     "flame": "mdi:fire",
     "bolt": "mdi:lightning-bolt",
-    # the first picker's keys and what old emoji map onto
     "trophy": "mdi:trophy",
     "medal": "mdi:medal",
     "crown": "mdi:crown",
@@ -478,10 +449,9 @@ GLYPH_MDI: dict[str, str] = {
     "target": "mdi:target",
     "shield": "mdi:shield",
 }
-GLYPH_DEFAULT = "figureStrength"  # glyphs.js DEFAULT_GLYPH: a routine without an icon
-GLYPH_FALLBACK_MDI = "mdi:dumbbell"  # a key this version does not know yet
+GLYPH_DEFAULT = "figureStrength"
+GLYPH_FALLBACK_MDI = "mdi:dumbbell"
 
-# glyphs.js LEGACY: emoji stored before the icon picker -> icon key
 GLYPH_LEGACY: dict[str, str] = {
     "💪": "arm", "🦾": "arm", "🫸": "figureStrength", "🫷": "pullup",
     "🏋️": "dumbbell", "🏋": "dumbbell", "🏋️‍♀️": "dumbbell",
@@ -520,12 +490,6 @@ def routine_icon(raw: Any) -> str:
     key = routine_glyph(raw)
     return GLYPH_MDI.get(key or "", GLYPH_FALLBACK_MDI)
 
-
-# --- exercise muscles (custom exercises) ---------------------------------------------
-#
-# Catalogue exercises come pre-computed from openGym's own muscleWeightsOf() (see
-# scripts/build_exercise_db.mjs). Custom exercises carry free text or just a body part;
-# this mirrors frontend/src/lib/muscles.js for them.
 
 MUSCLE_SLUGS = (
     "trapezius", "deltoids", "chest", "upper-back", "serratus",
@@ -631,8 +595,6 @@ def cap_words(text: str) -> str:
     return "".join(out)
 
 
-# --- week streak (frontend/src/lib/streak.js) -------------------------------------------
-
 STREAK_FREEZE_EVERY = 4
 STREAK_FREEZE_MAX = 2
 
@@ -669,8 +631,6 @@ def week_streak(workout_days: list[date], today: date, week_start: int = 0) -> d
         wk += timedelta(weeks=1)
     return {"current": run, "best": best, "freezes": freezes, "this_week_done": cur in trained}
 
-
-# --- logbook (webhook events as readable lines) -----------------------------------
 
 _LOGBOOK_TEXT = {
     "en": {
@@ -766,8 +726,6 @@ def logbook_message(event_type: str, event_data: dict[str, Any] | None, lang: st
         ) + suffix
     return event_type + suffix
 
-
-# --- Assist (voice) answers -----------------------------------------------------
 
 _SPEECH = {
     "en": {
@@ -915,11 +873,8 @@ def parse_spoken_number(value: Any) -> float | None:
         return None
     try:
         return float(match.group(0))
-    except ValueError:  # pragma: no cover - the regex only matches numbers
+    except ValueError:  # pragma: no cover
         return None
-
-
-# --- Coach results ------------------------------------------------------------
 
 
 def debrief_summary(pending: dict[str, Any] | None) -> dict[str, Any]:
@@ -976,9 +931,6 @@ def coach_notification(kind: str, result: dict[str, Any], lang: str | None) -> t
     return title, "\n\n".join(parts)
 
 
-# --- event entities ------------------------------------------------------------
-
-
 def event_attributes(og_type: str, event_data: dict[str, Any] | None) -> dict[str, Any]:
     """Flat, automation-friendly attributes for an openGym event (payload v1)."""
     ev = _obj(event_data)
@@ -1007,8 +959,6 @@ def event_attributes(og_type: str, event_data: dict[str, Any] | None) -> dict[st
         out.update({"weight": b.get("weight"), "unit": b.get("unit"), "date": b.get("date")})
     return out
 
-
-# --- what to train today --------------------------------------------------------
 
 MUSCLE_NAMES = {
     "en": {"chest": "chest", "upper-back": "upper back", "deltoids": "shoulders", "biceps": "biceps",
@@ -1086,9 +1036,6 @@ def ms_to_dt(value: Any):
         return None
 
 
-# --- weekly report -------------------------------------------------------------
-
-
 def weekly_report_text(report: dict[str, Any], lang: str | None) -> str:
     """'Diese Woche: 4 Trainings (Plan: 4), 18,2 t Volumen (+12 %), 2 Rekorde: …'."""
     de = _lang(lang) == "de"
@@ -1138,9 +1085,6 @@ def weekly_report_text(report: dict[str, Any], lang: str | None) -> str:
     return text
 
 
-# --- cohort comparison -----------------------------------------------------------
-
-
 def cohort_reason(cohort: dict[str, Any] | None) -> str | None:
     """Why there is no comparison: off, not_sharing, too_few — None if there is one."""
     c = cohort or {}
@@ -1187,16 +1131,14 @@ def cohort_text(cohort: dict[str, Any] | None, lang: str | None) -> str:
         "Für den Vergleich gibt es noch keine Werte." if de else "There are no numbers to compare yet.")
 
 
-
 def set_goal_weight(state: dict[str, Any], weight: float | None) -> dict[str, Any]:
     """openGym's goal weight (`targetW`, flat in the document; null = no goal)."""
     value = round(float(weight), 1) if weight else None
     state["targetW"] = value
     settings = state.get("settings")
     if isinstance(settings, dict) and "targetW" in settings:
-        settings["targetW"] = value  # older documents keep it there; the reader falls back to it
+        settings["targetW"] = value
     return state
-
 
 
 def session_logbook_message(started: bool, data: dict[str, Any], lang: str | None) -> str:
@@ -1230,8 +1172,7 @@ def goal_text(done: int, goal: int, lang: str | None) -> str:
     return f"{done} of {goal} workouts done, {left} to go this week."
 
 
-
-GOAL_TOLERANCE = 0.05  # openGym's Home view: |goal - weight| < 0.05 counts as reached
+GOAL_TOLERANCE = 0.05
 
 
 def goal_status(weight: float | None, goal: float | None) -> str | None:

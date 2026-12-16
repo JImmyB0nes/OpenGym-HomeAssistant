@@ -39,7 +39,6 @@ class TestImports(unittest.TestCase):
         cls._saved = {k: v for k, v in sys.modules.items()
                       if k.startswith(("homeassistant", "aiohttp", "voluptuous"))}
         stub_ha.setup()
-        # voluptuous is a real dependency of HA; stub it if not installed.
         try:
             import voluptuous  # noqa: F401
         except ImportError:
@@ -59,7 +58,6 @@ class TestImports(unittest.TestCase):
                 setattr(m, k, v)
             return m
 
-        # Vollständige Stub-Tabelle: deckt alle HA-Importe der Integration ab.
         def _enum(name, *members):
             return enum.Enum(name, " ".join(members))
 
@@ -199,9 +197,6 @@ class TestImports(unittest.TestCase):
         upd.UpdateEntityFeature = type("UpdateEntityFeature", (), {
             "INSTALL": 1, "RELEASE_NOTES": 2, "PROGRESS": 4, "BACKUP": 8})
 
-        # websocket_api needs callable decorators, not bare types — and the
-        # `from homeassistant.components import websocket_api` form resolves
-        # through the parent package attribute, so wire both.
         ws = _mod("homeassistant.components.websocket_api")
         ws.websocket_command = lambda schema: (lambda f: f)
         ws.async_register_command = lambda hass, cmd: None
@@ -214,7 +209,6 @@ class TestImports(unittest.TestCase):
             "homeassistant.components.webhook"]
 
         sys.modules["homeassistant.core"].callback = lambda f: f
-        # coordinator subclasses DataUpdateCoordinator[...]
         uc = sys.modules["homeassistant.helpers.update_coordinator"]
         class _DUC:
             def __class_getitem__(cls, item):
@@ -248,7 +242,6 @@ class TestImports(unittest.TestCase):
         self.assertTrue(callable(init.async_setup_entry))
 
     def test_type_checking_guard_is_safe(self):
-        # The runtime alias must exist even without TYPE_CHECKING evaluation.
         init = stub_ha.load("__init__")
         self.assertIsNotNone(init.OpenGymConfigEntry)
 

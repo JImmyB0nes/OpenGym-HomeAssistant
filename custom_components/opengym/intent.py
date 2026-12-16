@@ -95,8 +95,6 @@ class _OpenGymHandler(intent.IntentHandler):
         try:
             text = await self._answer(intent_obj.hass, runtime, slots, lang)
         except (OpenGymError, HomeAssistantError):
-            # unreachable, revision conflict, rejected write: say so instead
-            # of the agent's generic "an unexpected error occurred"
             text = logic.speech("no_entry", lang)
         response.async_set_speech(text)
         return response
@@ -160,7 +158,6 @@ class LogWeightHandler(_OpenGymHandler):
         weight = logic.parse_spoken_number(slots["weight"]["value"])
         spoken = (slots.get("unit") or {}).get("value") or unit
         if weight is not None:
-            # "176 pounds" on a kg profile is stored as kg (and the other way round)
             weight = logic.convert_weight(weight, spoken, unit)
         if weight is None or not 20 <= weight <= 400:
             return logic.speech("bad_weight", lang)
@@ -268,7 +265,7 @@ class CompareHandler(_OpenGymHandler):
     async def _answer(self, hass, runtime, slots, lang) -> str:
         coordinator = runtime.coordinator
         if coordinator.coach_enabled:
-            await coordinator._async_update_cohort()  # noqa: SLF001 - fresh numbers for a question
+            await coordinator._async_update_cohort()  # noqa: SLF001
         return logic.cohort_text(coordinator.cohort if coordinator.coach_enabled else None, lang)
 
 

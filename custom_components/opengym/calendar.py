@@ -63,8 +63,6 @@ class TrainingPlanCalendar(CoordinatorEntity[OpenGymDataCoordinator], CalendarEn
         if state is None:
             return []
         events: list[CalendarEvent] = []
-        # every all-day event that overlaps [start, end) — the calendar trigger
-        # asks for short windows like 00:00-00:15, inside a single day
         start, end = dt_util.as_local(start), dt_util.as_local(end)
         day = start.date()
         while day <= end.date():
@@ -76,8 +74,6 @@ class TrainingPlanCalendar(CoordinatorEntity[OpenGymDataCoordinator], CalendarEn
             if routine:
                 name = routine.get("name") or "Workout"
                 emoji = routine.get("emoji")
-                # openGym stores an icon *key* ("pullup") there now; only a real
-                # emoji from an older profile is worth putting in the title.
                 if isinstance(emoji, str) and emoji and not emoji.isascii():
                     name = f"{emoji} {name}"
                 events.append(
@@ -140,13 +136,10 @@ class WorkoutHistoryCalendar(CoordinatorEntity[OpenGymDataCoordinator], Calendar
                 and isinstance(ended, (int, float))
                 and ended > started
             ):
-                # HA requires timezone-aware datetimes for timed events
                 s = dt_util.as_local(dt_util.utc_from_timestamp(started / 1000))
                 e = dt_util.as_local(dt_util.utc_from_timestamp(ended / 1000))
             else:
-                # no times recorded: all-day event
                 s, e = d, d + timedelta(days=1)
-            # keep what overlaps [start, end): timed by its times, all-day by its day
             span_start = s if isinstance(s, datetime) else dt_util.start_of_local_day(s)
             span_end = e if isinstance(e, datetime) else dt_util.start_of_local_day(e)
             if not (span_start < end and span_end > start):

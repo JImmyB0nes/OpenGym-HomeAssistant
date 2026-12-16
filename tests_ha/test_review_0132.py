@@ -44,7 +44,6 @@ async def test_statistics_forget_deleted_days(recorder_mock, hass: HomeAssistant
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     await async_wait_recording_done(hass)
-    # the middle workout is deleted in openGym
     doc2 = _state()
     doc2["workouts"] = [w for w in doc["workouts"] if w["id"] != "w2"]
     aioclient_mock.clear_requests()
@@ -86,11 +85,11 @@ async def test_html_answer_is_an_error_not_an_empty_profile(hass: HomeAssistant,
     _mock_all(aioclient_mock)
     await coordinator.async_refresh()
     assert not coordinator.last_update_success
-    assert len(coordinator.data.workouts) == workouts_before  # the last good data stays
+    assert len(coordinator.data.workouts) == workouts_before
     from homeassistant.exceptions import HomeAssistantError
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call("opengym", "log_weighin", {"weight": 80}, blocking=True)
-    assert not [c for c in aioclient_mock.mock_calls if c[0] == "PUT"]  # nothing was written
+    assert not [c for c in aioclient_mock.mock_calls if c[0] == "PUT"]
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -111,11 +110,11 @@ async def test_renewed_token_is_saved_without_reload(hass: HomeAssistant, aiocli
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     runtime = entry.runtime_data
-    assert entry.data["token"] == "tok"  # /api/me failed at start-up
+    assert entry.data["token"] == "tok"
     await runtime.coordinator.async_refresh()
     await hass.async_block_till_done()
     assert entry.data["token"] == "tok-new"
-    assert entry.runtime_data is runtime  # saved, not reloaded
+    assert entry.runtime_data is runtime
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -126,7 +125,7 @@ async def test_weighin_below_a_higher_goal(hass: HomeAssistant, aioclient_mock) 
 
     assert await async_setup_component(hass, "intent", {})
     entry = await _setup(hass, aioclient_mock)
-    entry.runtime_data.coordinator.data.raw["targetW"] = 75  # building up
+    entry.runtime_data.coordinator.data.raw["targetW"] = 75
     aioclient_mock.put(f"{URL}/api/data", side_effect=put)
     resp = await intent.async_handle(hass, "t", "OpenGymLogWeight", {"weight": {"value": "68"}}, language="de")
     assert resp.speech["plain"]["speech"] == "68 kg eingetragen. Noch 7 kg zuzunehmen bis zum Ziel."

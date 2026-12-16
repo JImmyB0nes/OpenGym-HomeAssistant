@@ -1,8 +1,3 @@
-# HACS + hassfest validation for the openGym integration.
-#
-# - hassfest: Home Assistant's official manifest/structure validator
-# - HACS:     the same validator HACS uses for its own repository checks
-# - tests:    the pure-logic + conformity suite in tests/ (no HA install)
 name: CI
 
 on:
@@ -10,7 +5,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: "17 6 * * 1"  # montags, damit HACS-/hassfest-Regression früh auffällt
+    - cron: "17 6 * * 1"
 
 jobs:
   hassfest:
@@ -56,8 +51,6 @@ jobs:
       - name: Install deps
         run: |
           pip install -r tests_ha/requirements.txt
-          # Assist end-to-end test: the exact hassil/intents versions this HA core pins
-          # (read the manifest without importing conversation, which needs hassil itself)
           pip install $(python -c "import importlib.util, json, pathlib; ha = pathlib.Path(importlib.util.find_spec('homeassistant').origin).parent; print(' '.join(json.loads((ha / 'components/conversation/manifest.json').read_text())['requirements']))")
       - name: Run Home Assistant tests
         run: pytest tests_ha -q -p no:cacheprovider

@@ -59,8 +59,6 @@ class OpenGymUpdateEntity(CoordinatorEntity[OpenGymDataCoordinator], UpdateEntit
 
     async def async_update(self) -> None:
         """Read the instance version and the latest upstream release."""
-        # Instance version: openGym reports it nowhere in the API, so ask its
-        # web UI (the served HTML carries the build string); fall back silently.
         base = self.coordinator.client.base_url
         try:
             async with self._session.get(

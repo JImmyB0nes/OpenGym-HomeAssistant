@@ -85,17 +85,13 @@ class OpenGymState:
         self.routines: dict[str, dict[str, Any]] = {
             str(r["id"]): r for r in (self.raw.get("routines") or []) if isinstance(r, dict) and "id" in r
         }
-        # weekday 0=Sunday .. 6=Saturday -> routine id (openGym's `week`)
         self.week: dict[int, str] = {
             int(k): v for k, v in (self.raw.get("week") or {}).items()
         }
         self.day_plan: dict[str, str] = self.raw.get("dayPlan") or {}
-        # Home Assistant's language, for exercise names (set by the coordinator).
         self.lang: str = "en"
-        # Local wall clock (naive), set by the coordinator; None = end of `today`.
         self.clock: Any = None
 
-    # --- workouts ---------------------------------------------------------
 
     def last_workout(self) -> dict[str, Any] | None:
         return self.workouts[-1] if self.workouts else None
@@ -122,7 +118,6 @@ class OpenGymState:
             cursor -= timedelta(days=1)
         return count
 
-    # --- weigh-ins ----------------------------------------------------------
 
     def last_weighin(self) -> dict[str, Any] | None:
         return self.bodyweight[-1] if self.bodyweight else None
@@ -136,7 +131,6 @@ class OpenGymState:
                 return float(value)
         return None
 
-    # --- recency / records --------------------------------------------------
 
     def last_workout_day(self) -> date | None:
         w = self.last_workout()
@@ -195,7 +189,6 @@ class OpenGymState:
         w = self.last_workout()
         if not w:
             return None
-        # A finished workout may carry the session's HR (lib/heart-rate.js: {avg, max, src, n}).
         session = logic.hr_value(w.get("hr"))
         if session:
             return {"avg": float(session["avg"]), "max": float(session["max"])}
@@ -316,14 +309,12 @@ class OpenGymState:
             "muscles": sorted(muscles, key=lambda m: -muscles[m])[:6],
         }
 
-    # --- plan ---------------------------------------------------------------
 
     def routine_for(self, day: date) -> dict[str, Any] | None:
         planned = self.day_plan.get(day.isoformat())
         if planned is None:
-            # openGym numbers weekdays Sunday=0 .. Saturday=6.
             planned = self.week.get((day.weekday() + 1) % 7)
-        if isinstance(planned, list):  # newer openGym: a day may hold several routines
+        if isinstance(planned, list):
             planned = planned[0] if planned else None
         if not planned or planned == "rest":
             return None
@@ -337,7 +328,6 @@ class OpenGymState:
                 return routine, day
         return None
 
-    # --- muscle coverage ----------------------------------------------------
 
     @staticmethod
     def _entry_muscles(info: dict[str, Any]) -> dict[str, float]:
@@ -360,7 +350,6 @@ class OpenGymState:
             sides = s.get("sides") or {}
             done = s.get("done")
             if done is None and sides:
-                # openGym: a set counts done once either side is ticked.
                 done = any(
                     (sides.get(side) or {}).get("done") is True for side in ("L", "R")
                 )
@@ -484,10 +473,6 @@ class OpenGymState:
                     continue
                 for muscle in self._entry_muscles(info):
                     last.setdefault(_CANON.get(muscle, muscle), day)
-            # Stop once every slug openGym's map knows has a date. Counting
-            # len(MUSCLES) instead breaks too early: the map also carries
-            # serratus/obliques/hip-flexors/tibialis, so muscles trained only
-            # in older sessions were left at 999 (see 0.11.4).
             if len(last) >= len(MAP_SLUGS):
                 break
         return {
@@ -495,11 +480,6 @@ class OpenGymState:
             for muscle in MUSCLES
         }
 
-    # --- fatigue model -------------------------------------------------------
-    #
-    # Mirrors openGym's frontend/src/lib/recovery.js: stimulus in effective
-    # hard sets per muscle (session-capped, secondaries weighted), decaying
-    # exponentially with a muscle-specific half-life.
 
     def _muscle_set_events(
         self, since: date, until: date
@@ -533,7 +513,7 @@ class OpenGymState:
         if self.clock is not None:
             current = self.clock()
             if current.date() == today:
-                now = current  # a session this morning is hours old now, not a whole day
+                now = current
         out: dict[str, float] = {}
         for muscle, events in self._muscle_set_events(since, today).items():
             half_life = FATIGUE_HALF_LIFE_H.get(muscle, FATIGUE_HALF_LIFE_DEFAULT_H)
@@ -591,7 +571,6 @@ class OpenGymState:
             if (prev := done.get(day.isoformat())) is None:
                 done[day.isoformat()] = {"name": name, "volume": workout.get("vol"), "sets": sets}
             else:
-                # several workouts on one day: one row, everything added up
                 if name not in prev["name"].split(" + "):
                     prev["name"] = f"{prev['name']} + {name}"
                 prev["volume"] = (prev["volume"] or 0) + vol
@@ -643,7 +622,6 @@ class OpenGymState:
                 {
                     "week_start": monday.isoformat(),
                     "workouts": len(in_week),
-                    # same basis as the muscle-balance state: the 14 tracked groups
                     "sets": round(sum(tracked.values()), 1),
                     "volume": round(sum(w.get("vol") or 0 for w in in_week), 1),
                     "muscles": by_muscle,
@@ -697,7 +675,7 @@ class OpenGymState:
                 if sets:
                     key = self.exercise_name(entry.get("id"), self.lang, entry)
                     exercises[key] = exercises.get(key, 0) + weight * sets
-                if weight >= 1.0:  # primaries only, like best_muscle_1rm and the trend
+                if weight >= 1.0:
                     for s in entry.get("sets") or []:
                         if est := self._set_1rm(s):
                             best = max(best, est)
@@ -711,8 +689,6 @@ class OpenGymState:
             "trend": trends.get(muscle, []),
             "exercises": dict(sorted(exercises.items(), key=lambda kv: -kv[1])),
         }
-
-    # --- progress series (long-term statistics, progress card) ----------------
 
 
     def daily_weights(self) -> list[tuple[date, float]]:
@@ -731,7 +707,6 @@ class OpenGymState:
         whole history; only weigh-ins and workout history are hashed here.
         """
         h = hashlib.sha1()
-        # the unit goes into the statistics' metadata, the language into their names
         h.update(f"unit={self.unit};lang={self.lang}\n".encode())
         for series in (self.daily_weights(), self.daily_volume()):
             for day, value in series:
@@ -849,7 +824,6 @@ class OpenGymState:
             "prs": self.pr_timeline(),
         }
 
-    # --- what to train today ----------------------------------------------------
 
     def _routine_load(self, routine: dict[str, Any]) -> dict[str, float]:
         """Set-weighted muscle load of one routine (primaries 1.0, secondaries 0.4)."""
@@ -889,7 +863,7 @@ class OpenGymState:
             low, high = targets.get(muscle, default)
             done = week.get(muscle, 0.0)
             if high <= 0 or done >= high:
-                continue  # no target set (0–0), or the week's maximum is reached
+                continue
             deficit = min(1.0, max(0.0, low - done) / low) if low else 0.0
             day = _day(last.get(muscle))
             idle = 14 if day is None else min(14, max(0, (today - day).days))
@@ -902,7 +876,6 @@ class OpenGymState:
             return {"kind": "rest", "muscles": [], **base}
         if not scores:
             return {"kind": "free", "muscles": [], **base}
-        # ties: the bigger weekly target (the bigger muscle group) first
         muscles = sorted(
             scores, key=lambda m: (-scores[m], -targets.get(m, MUSCLE_TARGETS[m])[0], m)
         )[:top]
@@ -917,7 +890,6 @@ class OpenGymState:
             base["routine_id"] = best[1].get("id")
         return {"kind": "train", "muscles": muscles, **base}
 
-    # --- goals and the weekly report ---------------------------------------------
 
     def planned_sessions(self, today: date) -> int:
         """Sessions the weekly plan (with day overrides) holds this calendar week."""

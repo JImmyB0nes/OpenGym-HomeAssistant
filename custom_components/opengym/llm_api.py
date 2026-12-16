@@ -38,7 +38,7 @@ def async_setup_llm_api(hass: HomeAssistant) -> None:
         return
     try:
         hass.data[f"{DOMAIN}_llm_api"] = llm.async_register_api(hass, OpenGymLLMAPI(hass=hass, id=API_ID, name="openGym"))
-    except Exception:  # noqa: BLE001 - an older core or a clash must never break setup
+    except Exception:  # noqa: BLE001
         return
 
 
@@ -211,8 +211,6 @@ class MuscleStatusTool(_OpenGymTool):
         targets = state.muscle_targets()
         fatigue = state.fatigue(today)
         last = state.muscle_last_days(today)
-        # every muscle of openGym's map, so the rows add up to the week's sets;
-        # the ones without a weekly target (forearms, obliques...) carry null
         rows = []
         for m in MAP_SLUGS:
             target = targets.get(m) if m in targets or m in MUSCLE_TARGETS else None

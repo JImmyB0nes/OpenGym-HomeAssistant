@@ -9,9 +9,9 @@ import stub_ha
 
 coord = stub_ha.setup()
 OpenGymState = coord.OpenGymState
-logic = coord.logic  # the same module the coordinator uses
+logic = coord.logic
 
-TODAY = date(2026, 11, 14)  # Saturday
+TODAY = date(2026, 11, 14)
 MONDAY = TODAY - timedelta(days=TODAY.weekday())
 
 
@@ -29,7 +29,7 @@ class RoutineIcons(unittest.TestCase):
     def test_unknown_and_empty(self):
         self.assertEqual(logic.routine_icon("somethingNew"), "mdi:dumbbell")
         self.assertEqual(logic.routine_icon("🦄"), "mdi:dumbbell")
-        self.assertEqual(logic.routine_icon(None), "mdi:weight-lifter")  # openGym DEFAULT_GLYPH
+        self.assertEqual(logic.routine_icon(None), "mdi:weight-lifter")
 
     def test_every_key_has_an_icon(self):
         for key in set(logic.GLYPH_LEGACY.values()):
@@ -63,7 +63,7 @@ class ExerciseNames(unittest.TestCase):
     def test_custom_and_unknown(self):
         s = user_state()
         self.assertEqual(s.exercise_name("c1", "de"), "Mein Zug")
-        self.assertEqual(s.exercise_name("999999"), "#999999")  # never a bare id
+        self.assertEqual(s.exercise_name("999999"), "#999999")
 
     def test_next_workout_carries_names_icon_muscles(self):
         s = user_state()
@@ -86,7 +86,7 @@ class ExerciseNames(unittest.TestCase):
 class CatalogueMuscles(unittest.TestCase):
     def test_library_exercises_count(self):
         ws = user_state().week_sets(TODAY)
-        self.assertEqual(ws["upper-back"], 3 + 2 * 0.75)  # 2291 primary + custom "back"
+        self.assertEqual(ws["upper-back"], 3 + 2 * 0.75)
         self.assertAlmostEqual(ws["biceps"], 1.2)
         self.assertEqual(ws["lower-back"], 0.5)
 
@@ -110,7 +110,7 @@ class WeekStreak(unittest.TestCase):
     def test_freeze_covers_a_gap(self):
         days = [MONDAY - timedelta(weeks=w) for w in (2, 3, 4, 5)] + [MONDAY]
         info = logic.week_streak(days, TODAY)
-        self.assertEqual(info["current"], 5)  # 4 trained earn a freeze for week -1
+        self.assertEqual(info["current"], 5)
         self.assertEqual(info["freezes"], 0)
 
     def test_break_without_freeze(self):

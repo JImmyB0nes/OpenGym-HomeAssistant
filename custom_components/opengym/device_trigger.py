@@ -19,7 +19,6 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN
 
-# trigger type -> HA event name
 TRIGGER_TYPES: dict[str, str] = {
     "workout_finished": "opengym_workout_finished",
     "personal_record": "opengym_personal_record",
@@ -84,8 +83,6 @@ async def async_attach_trigger(
     """Listen for one openGym event type."""
     event_name = TRIGGER_TYPES[config[CONF_TYPE]]
     entry = _entry_from_device(hass, config[CONF_DEVICE_ID])
-    # An absent key (YAML-defined triggers, pre-0.11 configs) filters like
-    # the UI default does, so a test delivery never fires the automation.
     only_real = not config.get("test", False)
     job = HassJob(action)
 

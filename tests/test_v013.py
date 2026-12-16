@@ -11,14 +11,14 @@ coord = stub_ha.setup()
 OpenGymState = coord.OpenGymState
 logic = coord.logic
 
-TODAY = date(2026, 12, 10)  # Thursday
+TODAY = date(2026, 12, 10)
 MONDAY = TODAY - timedelta(days=TODAY.weekday())
 
 
 def doc():
     return OpenGymState({
         "routines": [{"id": "p", "name": "Push", "ex": [{"id": "0025", "sets": 3}]}],
-        "week": {"1": "p", "3": "p", "5": "p"},  # Mon, Wed, Fri
+        "week": {"1": "p", "3": "p", "5": "p"},
         "bodyweight": [{"d": (MONDAY - timedelta(days=2)).isoformat(), "w": 81.0},
                        {"d": (MONDAY + timedelta(days=2)).isoformat(), "w": 80.6}],
         "workouts": [
@@ -34,7 +34,7 @@ class WeeklyReport(unittest.TestCase):
     def test_this_week(self):
         r = doc().weekly_report(TODAY)
         self.assertEqual((r["workouts"], r["planned"], r["working_sets"]), (2, 3, 3))
-        self.assertEqual(r["missed_days"], [(MONDAY + timedelta(days=2)).isoformat()])  # Wednesday, no workout
+        self.assertEqual(r["missed_days"], [(MONDAY + timedelta(days=2)).isoformat()])
         self.assertEqual(r["volume_change_pct"], 22)
         self.assertEqual(r["weight_change"], -0.4)
         self.assertEqual(r["best_workout"]["name"], "Push")
@@ -107,7 +107,7 @@ class CodeReviewFixes(unittest.TestCase):
 
     def test_detail_best_1rm_counts_primaries_only(self):
         s = OpenGymState({"workouts": [{"d": TODAY.isoformat(), "entries": [
-            {"id": "0025", "sets": [{"w": 100, "r": 5, "done": True}]}]}]})  # bench: chest primary, triceps secondary
+            {"id": "0025", "sets": [{"w": 100, "r": 5, "done": True}]}]}]})
         self.assertIsNone(s.muscle_detail("triceps", TODAY)["best_1rm"])
         self.assertIsNotNone(s.muscle_detail("chest", TODAY)["best_1rm"])
 
@@ -117,7 +117,7 @@ class CodeReviewFixes(unittest.TestCase):
         end_of_day = OpenGymState(doc).fatigue(TODAY)["chest"]
         s = OpenGymState(doc)
         s.clock = lambda: datetime.combine(TODAY, datetime.min.time()).replace(hour=13)
-        self.assertGreater(s.fatigue(TODAY)["chest"], end_of_day)  # one hour old, not twelve
+        self.assertGreater(s.fatigue(TODAY)["chest"], end_of_day)
 
     def test_goal_weight_in_settings_too(self):
         doc = logic.set_goal_weight({"settings": {"targetW": 80}}, None)

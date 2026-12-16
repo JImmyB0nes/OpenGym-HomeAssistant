@@ -27,7 +27,6 @@ async def async_get_config_entry_diagnostics(
     for key in (CONF_TOKEN, CONF_SECRET):
         if data.get(key):
             data[key] = "**redacted**"
-    # the webhook id is the URL's only secret: keep the tail openGym also shows
     data[CONF_WEBHOOK_ID] = _mask(data.get(CONF_WEBHOOK_ID))
 
     diag: dict[str, Any] = {
@@ -59,7 +58,6 @@ async def async_get_config_entry_diagnostics(
             "watch": getattr(coordinator, "watch_supported", None),
             "watches_paired": len(getattr(coordinator, "watch_links", None) or []),
             "integrations": getattr(coordinator, "integrations_enabled", None),
-            # (0.12/0.13) counts and flags only — no member names, no Coach texts
             "cohort": (getattr(coordinator, "cohort", None) or {}).get("ok"),
             "trainer": getattr(coordinator, "trainer_supported", None),
             "trainer_members": len(getattr(coordinator, "members", None) or []),
@@ -71,7 +69,6 @@ async def async_get_config_entry_diagnostics(
         },
     }
 
-    # (9) our webhook connection(s) in openGym and their delivery log
     if coordinator is not None and getattr(coordinator, "integrations_enabled", None):
         conns = []
         for conn in getattr(coordinator, "connections", None) or []:
@@ -82,7 +79,7 @@ async def async_get_config_entry_diagnostics(
                     "queued", "failed", "lastOk", "lastError", "createdAt",
                 )
             }
-            item["url"] = (conn.get("info") or {}).get("url")  # already masked by openGym
+            item["url"] = (conn.get("info") or {}).get("url")
             try:
                 log = await coordinator.client.integration_log(str(conn.get("id")))
                 item["log"] = (log.get("log") or [])[:50]

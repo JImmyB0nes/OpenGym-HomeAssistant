@@ -89,16 +89,15 @@ def _meta(statistic_id: str, name: str, unit: str, *, mean: bool) -> dict[str, A
         "has_sum": not mean,
         "has_mean": mean,
     }
-    try:  # newer cores: mean_type replaces has_mean, later unit_class joins it
+    try:
         from homeassistant.components.recorder.models import (
             StatisticMeanType,
             StatisticMetaData,
         )
-    except ImportError:  # pragma: no cover - older cores
+    except ImportError:  # pragma: no cover
         return meta
     meta.pop("has_mean")
     meta["mean_type"] = StatisticMeanType.ARITHMETIC if mean else StatisticMeanType.NONE
-    # only where the recorder knows the key: an unknown key would break the import
     if "unit_class" in getattr(StatisticMetaData, "__annotations__", {}):
         meta["unit_class"] = "mass"
     return meta
@@ -129,12 +128,12 @@ async def async_import_statistics(
     if stale:
         try:
             get_instance(hass).async_clear_statistics(stale)
-        except Exception as err:  # noqa: BLE001 - statistics must never break polling
+        except Exception as err:  # noqa: BLE001
             _LOGGER.debug("openGym: could not clear statistics (%s)", err)
     for meta, rows in series:
         try:
             async_add_external_statistics(hass, meta, rows)  # type: ignore[arg-type]
-        except Exception as err:  # noqa: BLE001 - statistics must never break polling
+        except Exception as err:  # noqa: BLE001
             _LOGGER.warning("openGym: could not import statistics %s (%s)", meta["statistic_id"], err)
     _LOGGER.debug("openGym: imported %d statistics series", len(series))
     return ids

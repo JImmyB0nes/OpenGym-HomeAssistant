@@ -286,7 +286,7 @@ The integration ships four cards (`custom:opengym-muscle-card`, `custom:opengym-
   lovelace:
     mode: yaml
     resources:
-      - url: /opengym/opengym-muscle-card.js?v=0.13.2
+      - url: /opengym/opengym-muscle-card.js?v=0.13.3
         type: module
   ```
 

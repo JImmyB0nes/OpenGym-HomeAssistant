@@ -26,7 +26,6 @@ from .const import (
 from .coordinator import OpenGymDataCoordinator
 from .device_info import open_gym_device_info, prune_entities, suggested_entity_id
 
-# translation key -> (bus event, event type, openGym type)
 WEBHOOK_EVENTS = (
     ("workout_finished", EVENT_TYPES["workout.finished"], "workout_finished", "workout.finished", "mdi:weight-lifter"),
     ("personal_record", EVENT_TYPES["workout.pr"], "personal_record", "workout.pr", "mdi:trophy"),
@@ -53,7 +52,6 @@ async def async_setup_entry(
     if coordinator.is_admin is False and (
         coordinator.watch_supported is False or (coordinator.watch_supported and not coordinator.watch_links)
     ):
-        # no live presence and no watch: these come back by themselves once possible
         prune_entities(hass, entry, "event", ("workout_session",))
     session_added = False
 

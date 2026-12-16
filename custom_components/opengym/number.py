@@ -58,8 +58,6 @@ class RestDurationNumber(CoordinatorEntity[OpenGymDataCoordinator], RestoreNumbe
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        # Restore only a value set in HA; a value that merely showed
-        # openGym's own rest setting must keep following that setting.
         last_state = await self.async_get_last_state()
         last = await self.async_get_last_number_data()
         if (
@@ -76,7 +74,7 @@ class RestDurationNumber(CoordinatorEntity[OpenGymDataCoordinator], RestoreNumbe
 
     @property
     def available(self) -> bool:
-        return True  # a local setting; works while openGym is unreachable
+        return True
 
     @property
     def native_value(self) -> float:
@@ -143,7 +141,7 @@ class WeeklyGoalNumber(CoordinatorEntity[OpenGymDataCoordinator], RestoreNumber)
     _attr_has_entity_name = True
     _attr_translation_key = "weekly_goal_setting"
     _attr_icon = "mdi:bullseye-arrow"
-    _attr_native_min_value = 0  # 0 = follow the weekly plan again
+    _attr_native_min_value = 0
     _attr_native_max_value = 14
     _attr_native_step = 1
     _attr_mode = NumberMode.BOX

@@ -13,7 +13,7 @@ _spec = importlib.util.spec_from_file_location("opengym_logic", _PATH)
 logic = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(logic)
 
-MON = date(2026, 11, 9)   # a Monday
+MON = date(2026, 11, 9)
 TUE = date(2026, 11, 10)
 SAT = date(2026, 11, 14)
 
@@ -24,7 +24,6 @@ def _state():
             {"id": "push", "name": "Push", "ex": [{"id": "0025", "sets": 3, "reps": 8, "inc": 2.5}]},
             {"id": "pull", "name": "Pull", "ex": [{"id": "0007", "sets": 4, "reps": 10}]},
         ],
-        # openGym: Sunday=0 … Saturday=6
         "week": {"1": "push", "2": ["pull"], "3": "rest"},
         "dayPlan": {},
     }
@@ -34,7 +33,7 @@ class TestPlanEdits(unittest.TestCase):
     def test_planned_routine_from_week_and_override(self):
         s = _state()
         self.assertEqual(logic.planned_routine_id(s, MON), "push")
-        self.assertEqual(logic.planned_routine_id(s, TUE), "pull")  # list form
+        self.assertEqual(logic.planned_routine_id(s, TUE), "pull")
         self.assertIsNone(logic.planned_routine_id(s, date(2026, 11, 11)))
         s["dayPlan"][MON.isoformat()] = "pull"
         self.assertEqual(logic.planned_routine_id(s, MON), "pull")
@@ -83,14 +82,13 @@ class TestPlanEdits(unittest.TestCase):
         s = logic.set_weighin({"unit": "kg", "bodyweight": []}, "2026-11-14", 176.0, "lb")
         self.assertEqual(s["unit"], "kg")
         self.assertAlmostEqual(s["bodyweight"][0]["w"], 79.8)
-        # same unit both ways is identity
         s = logic.set_weighin(s, "2026-11-15", 79.5, "kg")
         self.assertEqual(s["bodyweight"][1]["w"], 79.5)
 
     def test_edits_reapply_on_fresh_document(self):
         """Conflict retry re-runs the same edit on the server's newer copy."""
         server = _state()
-        server["dayPlan"]["2026-11-12"] = "pull"  # another device wrote this
+        server["dayPlan"]["2026-11-12"] = "pull"
         edit = lambda st: logic.set_rest_day(st, MON)  # noqa: E731
         mine = edit(copy.deepcopy(_state()))
         merged = edit(copy.deepcopy(server))
@@ -118,9 +116,9 @@ class TestCoach(unittest.TestCase):
              "target": {"routineId": "push", "exId": "0025"}},
             {"id": "c2", "type": "rename-routine", "before": "Pull", "after": "Pull A",
              "target": {"routineId": "pull"}},
-            {"id": "c3", "type": "reps", "before": 12, "after": 10,  # stale: is 8
+            {"id": "c3", "type": "reps", "before": 12, "after": 10,
              "target": {"routineId": "push", "exId": "0025"}},
-            {"id": "c4", "type": "inc", "before": 1, "after": 2,  # gone
+            {"id": "c4", "type": "inc", "before": 1, "after": 2,
              "target": {"routineId": "legs", "exId": "x"}},
         )
         accepted, stale = logic.apply_coach_changes(s, p, 999)
@@ -131,7 +129,7 @@ class TestCoach(unittest.TestCase):
         self.assertEqual(s["routines"][1]["name"], "Pull A")
         snap = s["coach"]["snapshots"][-1]
         self.assertEqual(snap["proposalId"], "p1")
-        self.assertEqual(snap["routines"][0]["ex"][0]["sets"], 3)  # pre-change copy
+        self.assertEqual(snap["routines"][0]["ex"][0]["sets"], 3)
 
     def test_snapshots_capped(self):
         s = _state()
