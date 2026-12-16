@@ -1,14 +1,3 @@
-"""Import smoke tests — every integration module must import cleanly.
-
-This is what HA actually does when it loads the integration (loader.py ->
-importlib.import_module). A NameError/ImportError here is exactly the
-"Exception importing custom_components.opengym.config_flow" failure users
-see on startup. The TYPE_CHECKING bug (v0.8.1) slipped through every
-logic test because no test ever imported the package.
-
-Run:  python3 -m unittest test_imports -v
-"""
-
 from __future__ import annotations
 
 import enum
@@ -23,8 +12,6 @@ COMP = stub_ha.COMPONENT
 
 
 class TestImports(unittest.TestCase):
-    """Every module of the integration must import without exceptions."""
-
     MODULES = (
         "const", "logic", "api", "security", "device_info", "state", "coordinator",
         "websocket_api", "sensor", "binary_sensor", "calendar", "update",
@@ -130,7 +117,6 @@ class TestImports(unittest.TestCase):
         _mod("homeassistant.components.webhook", ["async_register", "async_unregister"])
 
         class _Chain:
-            """Stubs chained schema calls: .extend(...).with_keys(...) etc."""
             def __getattr__(self, _name):
                 return lambda *a, **k: self
 

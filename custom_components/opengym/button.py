@@ -1,13 +1,3 @@
-"""Button platform: accept or reject the openGym Coach's waiting proposal.
-
-`POST /api/coach/pending/resolve` only records the decision — applying a
-proposal is the client's job (openapi: coachResolve). Home Assistant applies
-the scalar changes itself (sets, reps, rep range, seconds, increment, routine
-name) with a conditional PUT; proposals with structural changes or a whole
-new plan (`bundle`) must be accepted in the app; pressing "Accept" then
-says so. Without a waiting proposal a press reports "nothing pending". Both buttons only exist when the instance runs the Coach.
-"""
-
 from __future__ import annotations
 
 import time

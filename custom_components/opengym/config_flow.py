@@ -1,5 +1,3 @@
-"""Config flow for the openGym integration."""
-
 from __future__ import annotations
 
 import hashlib
@@ -56,20 +54,12 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def _pair_error(err: OpenGymError) -> str:
-    """Map a pairing failure to a form error key.
-
-    Only openGym's 400 ("invalid or expired code") or a missing token is a
-    wrong code; anything else (timeout, 5xx, proxy page) is a connection
-    problem and must not be reported as "code wrong".
-    """
     if isinstance(err, OpenGymConnectionError) and err.status != 400:
         return "cannot_connect"
     return "invalid_code"
 
 
 class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Set up openGym: URL first, then pair with a code."""
-
     VERSION = 1
 
     def __init__(self) -> None:
@@ -78,11 +68,6 @@ class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
         self._webhook_id = f"{DOMAIN}_{secrets.token_hex(8)}"
 
     def _reauth_entry(self) -> ConfigEntry:
-        """Return the entry being reauthenticated.
-
-        ``_get_reauth_entry()`` exists only since HA 2024.11; on older
-        versions the entry is resolved from the flow context instead.
-        """
         if hasattr(self, "_get_reauth_entry"):
             return self._get_reauth_entry()  # type: ignore[no-any-return]
         return self.hass.config_entries.async_get_entry(
@@ -98,7 +83,6 @@ class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reauth(
         self, entry_data: dict[str, Any]
     ) -> ConfigFlowResult:
-        """Session invalid — ask for a new pairing code."""
         self._url = entry_data[CONF_URL]
         return await self.async_step_reauth_confirm()
 
@@ -131,7 +115,6 @@ class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> dict[str, Any]:
-        """Ask for the server URL and check it is reachable."""
         errors: dict[str, str] = {}
         if user_input is not None:
             url = user_input[CONF_URL].strip().rstrip("/")
@@ -156,7 +139,6 @@ class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_pair(
         self, user_input: dict[str, Any] | None = None
     ) -> dict[str, Any]:
-        """Exchange the pairing code for a Bearer token."""
         errors: dict[str, str] = {}
         if user_input is not None:
             client = OpenGymApiClient(self.hass, self._url)
@@ -230,23 +212,12 @@ class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 class OpenGymOptionsFlow(OptionsFlow):
-    """Poll interval, fast revision tick and max heart rate.
-
-    Core hands the entry to `async_get_options_flow`; from 2024.12 it also
-    exposes it as `self.config_entry`. We keep our own reference because that
-    property does not exist on a plain OptionsFlow in 2024.11.0–2024.11.3 —
-    reading it there raised AttributeError and the options dialog never
-    opened. (The alternative, OptionsFlowWithConfigEntry, is deprecated.)
-    """
-
     def __init__(self, config_entry: ConfigEntry) -> None:
-        """Remember the entry core passed in."""
         self._entry = config_entry
         super().__init__()
 
     @property
     def entry(self) -> ConfigEntry:
-        """The config entry this options flow belongs to."""
         return self._entry
 
     async def async_step_init(self, user_input=None):

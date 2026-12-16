@@ -1,10 +1,3 @@
-"""Select platform: which routine is planned for today.
-
-Options are your openGym routines plus "Rest day". Picking one writes a
-day override into openGym's plan (the same `dayPlan` the app writes when you
-swap a day); picking what the weekly plan has anyway drops the override.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -35,7 +28,6 @@ async def async_setup_entry(
 
 
 def routine_options(routines: dict[str, dict[str, Any]]) -> dict[str, str | None]:
-    """Option label -> routine id (None = rest). Duplicate names get a suffix."""
     out: dict[str, str | None] = {}
     for rid, routine in routines.items():
         label = str(routine.get("name") or rid).strip() or str(rid)
@@ -50,8 +42,6 @@ def routine_options(routines: dict[str, dict[str, Any]]) -> dict[str, str | None
 
 
 class TodayRoutineSelect(CoordinatorEntity[OpenGymDataCoordinator], SelectEntity):
-    """Today's routine (or rest), written back to openGym."""
-
     _attr_has_entity_name = True
     _attr_translation_key = "today_routine"
 

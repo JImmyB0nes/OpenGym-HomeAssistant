@@ -1,5 +1,3 @@
-"""Constants for the openGym integration."""
-
 from __future__ import annotations
 
 import json

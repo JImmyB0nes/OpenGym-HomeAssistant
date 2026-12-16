@@ -1,5 +1,3 @@
-"""0.11: logbook lines, Assist answers, plan select, progress series."""
-
 from __future__ import annotations
 
 import unittest
@@ -130,8 +128,6 @@ if __name__ == "__main__":
 
 
 class ReviewFixes(unittest.TestCase):
-    """0.11.1: bugs found before going live."""
-
     def test_weighin_never_changes_profile_unit(self):
         doc = {"unit": "lb", "bodyweight": []}
         logic.set_weighin(doc, "2026-11-18", 80.0, "kg")

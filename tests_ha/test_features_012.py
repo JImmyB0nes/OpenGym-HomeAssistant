@@ -1,4 +1,3 @@
-"""0.12: event entities, training recommendation, Coach questions and debriefs."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -21,8 +20,6 @@ def _ids(hass, entry) -> dict[str, str]:
 
 
 class CoachServer:
-    """A tiny openGym Coach: queued -> running -> answer/debrief pending."""
-
     def __init__(self, polls_until_done: int = 2, fail: str | None = None) -> None:
         self.polls_until_done = polls_until_done
         self.fail = fail
@@ -62,7 +59,6 @@ class CoachServer:
 
 
 async def _setup_coach(hass, aioclient_mock, monkeypatch, server: CoachServer, options=None):
-    """Like _setup, but the Coach endpoints are served by `server` (registered first: first match wins)."""
     monkeypatch.setattr(f"{COORD}.COACH_POLL_SECONDS", 0)
     aioclient_mock.get(f"{URL}/api/coach/status", side_effect=server.get_status)
     aioclient_mock.post(f"{URL}/api/coach/ask", side_effect=server.post_ask)
@@ -153,7 +149,6 @@ async def test_coach_ask_service(hass: HomeAssistant, aioclient_mock, monkeypatc
 
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_coach_answer_from_the_app_is_left_alone(hass: HomeAssistant, aioclient_mock, monkeypatch) -> None:
-    """A question asked in the app must reach the app, not be swallowed by HA."""
     server = CoachServer()
     entry = await _setup_coach(hass, aioclient_mock, monkeypatch, server)
     server.job = {"id": "fromtheapp000001", "kind": "ask", "text": "x"}

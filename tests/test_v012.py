@@ -1,5 +1,3 @@
-"""0.12: event attributes, training recommendation, Coach results."""
-
 from __future__ import annotations
 
 import unittest
@@ -108,8 +106,6 @@ if __name__ == "__main__":
 
 
 class MalformedPayloads(unittest.TestCase):
-    """0.12.1: webhook fields of the wrong type never crash logbook or event entities."""
-
     def test_wrong_types(self):
         for data in ({"workout": "x"}, {"workout": {"totals": [1], "records": "x"}}, {"records": {"a": 1}},
                      {"weighin": 5}, [], "x", None):

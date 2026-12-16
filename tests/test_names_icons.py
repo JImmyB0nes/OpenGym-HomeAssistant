@@ -1,5 +1,3 @@
-"""0.10.1: routine icons, exercise names, catalogue muscles, week streak."""
-
 from __future__ import annotations
 
 import unittest
@@ -37,7 +35,6 @@ class RoutineIcons(unittest.TestCase):
 
 
 def user_state() -> OpenGymState:
-    """Shaped like the reported dashboard: library ids, an icon key."""
     ex = [{"id": i, "sets": 3, "reps": 10} for i in ("2291", "1046", "0215", "1607")]
     s = OpenGymState({
         "routines": [{"id": "r1", "name": "Rücken & Bizeps", "emoji": "pullup", "ex": ex}],

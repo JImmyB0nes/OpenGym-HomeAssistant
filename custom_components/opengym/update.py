@@ -1,5 +1,3 @@
-"""Update entity: is your openGym instance behind the upstream release?"""
-
 from __future__ import annotations
 
 import logging
@@ -23,20 +21,16 @@ RELEASES_URL = "https://api.github.com/repos/DuarteSantos8/openGym/releases/late
 async def async_setup_entry(
     hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    """Set up the update entity."""
     coordinator: OpenGymDataCoordinator = entry.runtime_data.coordinator
     async_add_entities([OpenGymUpdateEntity(coordinator, entry)])
 
 
 def _plain_version(value: object) -> str:
-    """"v1.2.3" (release tag) and "1.2.3" (instance) compare as the same version."""
     text = str(value).strip()
     return text[1:] if text[:1] in ("v", "V") and text[1:2].isdigit() else text
 
 
 class OpenGymUpdateEntity(CoordinatorEntity[OpenGymDataCoordinator], UpdateEntity):
-    """Compares the instance version with the latest openGym release."""
-
     _attr_has_entity_name = True
     _attr_translation_key = "instance_update"
     _attr_title = "openGym"
@@ -44,7 +38,6 @@ class OpenGymUpdateEntity(CoordinatorEntity[OpenGymDataCoordinator], UpdateEntit
 
     @property
     def should_poll(self) -> bool:
-        """Poll (update platform: every 15 min) — CoordinatorEntity says False."""
         return True
 
     def __init__(self, coordinator, entry) -> None:
@@ -58,7 +51,6 @@ class OpenGymUpdateEntity(CoordinatorEntity[OpenGymDataCoordinator], UpdateEntit
         self._release_notes_body: str | None = None
 
     async def async_update(self) -> None:
-        """Read the instance version and the latest upstream release."""
         base = self.coordinator.client.base_url
         try:
             async with self._session.get(

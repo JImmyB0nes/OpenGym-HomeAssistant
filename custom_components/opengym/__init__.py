@@ -1,10 +1,3 @@
-"""The openGym integration.
-
-Receives signed webhooks from an openGym instance (https://github.com/DuarteSantos8/openGym)
-and polls its state document, exposing workouts, weigh-ins, the training plan
-and muscle coverage as entities, events and services.
-"""
-
 from __future__ import annotations
 
 import copy
@@ -78,7 +71,6 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def _entry_for_call(hass: HomeAssistant, call: ServiceCall):
-    """Resolve the (loaded) config entry a service call targets."""
     entry_id = call.data.get("entry_id")
     if entry_id:
         entry = hass.config_entries.async_get_entry(entry_id)
@@ -106,7 +98,6 @@ def _entry_for_call(hass: HomeAssistant, call: ServiceCall):
 
 
 def coach_error(err: OpenGymError) -> HomeAssistantError:
-    """openGym refused or failed a Coach job: its own message (busy, cap, consent)."""
     reason = str(err)[:200]
     if isinstance(err, OpenGymConnectionError):
         message, code = err.server_message()
@@ -147,8 +138,6 @@ if TYPE_CHECKING:
 
 
 class OpenGymRuntime:
-    """Runtime data for one openGym config entry."""
-
     def __init__(self, hass: HomeAssistant, entry: OpenGymConfigEntry) -> None:
         self.hass = hass
         self.entry = entry
@@ -158,16 +147,9 @@ class OpenGymRuntime:
         self._seen_deliveries: deque[str] = deque(maxlen=200)
 
     async def async_setup(self) -> None:
-        """Do an initial poll, then register the webhook route.
-
-        The first refresh may raise ConfigEntryNotReady; registering the
-        webhook only afterwards keeps a setup retry from failing with
-        "Handler is already defined!".
-        """
         await self.coordinator.async_config_entry_first_refresh()
 
     def register_webhook(self) -> None:
-        """Last step of the setup: a failure before it leaves nothing registered."""
         webhook.async_register(
             self.hass,
             DOMAIN,
@@ -177,7 +159,6 @@ class OpenGymRuntime:
         )
 
     async def async_connect_webhook(self) -> str | None:
-        """Create the webhook connection in openGym; returns the new secret."""
         url = webhook.async_generate_url(self.hass, self.entry.data[CONF_WEBHOOK_ID])
         answer = await self.client.connect_webhook(
             url, "Home Assistant", list(EVENT_TYPES)
@@ -185,21 +166,12 @@ class OpenGymRuntime:
         return (answer.get("reveal") or {}).get("secret")
 
     async def async_unload(self) -> None:
-        """Unregister the webhook route and stop the fast tick."""
         self.coordinator.async_stop_fast_tick()
         webhook.async_unregister(self.hass, self.entry.data[CONF_WEBHOOK_ID])
 
     async def async_mutate_state(
         self, mutate: Callable[[dict[str, Any]], dict[str, Any]]
     ) -> dict[str, Any]:
-        """Read-modify-write the state document with a conditional PUT.
-
-        `mutate` gets a private copy of the document and returns the edited
-        one. A 409 hands back the server's current document and revision
-        (openapi putData), so the same edit is re-applied on top of it — up
-        to MAX_WRITE_ATTEMPTS times. Without `stamped` the server stamps the
-        changed sections itself.
-        """
         state, rev = await self.client.get_state()
         for attempt in range(1, MAX_WRITE_ATTEMPTS + 1):
             edited = mutate(copy.deepcopy(state or {}))
@@ -224,7 +196,6 @@ class OpenGymRuntime:
     async def _handle_webhook(
         self, hass: HomeAssistant, webhook_id: str, request
     ) -> None:
-        """Handle an incoming openGym webhook delivery."""
         try:
             body = await request.read()
             payload = json.loads(body.decode("utf-8"))
@@ -276,11 +247,9 @@ class OpenGymRuntime:
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the openGym component and its services."""
     hass.data.setdefault(DOMAIN, {})
 
     async def handle_log_weighin(call: ServiceCall) -> None:
-        """Write a weigh-in into openGym's state document."""
         weight: float = call.data["weight"]
         unit: str | None = call.data.get("unit")
         day: str = str(call.data.get("date") or dt_util.now().date())
@@ -306,7 +275,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise _write_failed(err) from err
 
     async def handle_set_rest_day(call: ServiceCall) -> None:
-        """Mark a day as rest (or, with `clear`, drop the day's override)."""
         day = call.data.get("date") or dt_util.now().date()
         if call.data.get("clear"):
             await _plan_edit(call, lambda s: logic.clear_day_override(s, day))
@@ -314,12 +282,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             await _plan_edit(call, lambda s: logic.set_rest_day(s, day))
 
     async def handle_move_day(call: ServiceCall) -> None:
-        """Move the session planned on one day to another."""
         src, dst = call.data["from_date"], call.data["to_date"]
         await _plan_edit(call, lambda s: logic.move_day(s, src, dst))
 
     async def handle_add_day_note(call: ServiceCall) -> None:
-        """Day note (sick, travel, rest, injured + text); excuses the day from nudges."""
         today = dt_util.now().date()
         day = call.data.get("date") or today
         await _plan_edit(
@@ -331,7 +297,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         )
 
     async def handle_start_rest_timer(call: ServiceCall) -> None:
-        """Have openGym push a rest-timer notification to your devices."""
         runtime: OpenGymRuntime = _entry_for_call(hass, call).runtime_data
         seconds = logic.clamp_rest_seconds(
             call.data.get("seconds"), runtime.coordinator.rest_default_seconds()
@@ -351,7 +316,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         runtime.coordinator.set_rest_timer(None)
 
     async def _coach_job(call: ServiceCall, kind: str, **job: Any) -> dict[str, Any]:
-        """Start an ask/debrief job and wait (up to `wait` s) for its result."""
         runtime: OpenGymRuntime = _entry_for_call(hass, call).runtime_data
         coordinator = runtime.coordinator
         try:
@@ -372,15 +336,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return result
 
     async def handle_coach_ask(call: ServiceCall) -> dict[str, Any]:
-        """Ask the Coach a question; the answer comes back as the response."""
         return await _coach_job(call, "ask", question=call.data["question"])
 
     async def handle_coach_debrief(call: ServiceCall) -> dict[str, Any]:
-        """Have the Coach read one workout (default: the latest)."""
         return await _coach_job(call, "debrief", workout_id=call.data.get("workout_id"))
 
     async def handle_get_weekly_report(call: ServiceCall) -> dict[str, Any]:
-        """Numbers and a ready-made sentence for one calendar week."""
         runtime: OpenGymRuntime = _entry_for_call(hass, call).runtime_data
         state = runtime.coordinator.data
         if state is None:
@@ -390,7 +351,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return report
 
     async def handle_coach_review(call: ServiceCall) -> dict[str, Any]:
-        """Ask the openGym Coach to review the plan (answer arrives as a proposal)."""
         runtime: OpenGymRuntime = _entry_for_call(hass, call).runtime_data
         try:
             result = await runtime.client.coach_review(
@@ -410,11 +370,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return {"job": (result or {}).get("job") or result}
 
     async def handle_trigger_test(call: ServiceCall) -> None:
-        """Ask openGym to deliver a test webhook now."""
         entry = _entry_for_call(hass, call)
         runtime: OpenGymRuntime = entry.runtime_data
-        connections = (await runtime.client.list_integrations()).get("connections") or []
-        webhook_conns = [c for c in connections if c.get("kind") == "webhook" or c.get("provider") == "webhook"]
+        try:
+            connections = (await runtime.client.list_integrations()).get("connections") or []
+        except OpenGymError as err:
+            raise _write_failed(err) from err
+        webhook_conns = [
+            c for c in connections
+            if isinstance(c, dict) and (c.get("kind") == "webhook" or c.get("provider") == "webhook")
+        ]
         if not webhook_conns:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="no_webhook_connection"
@@ -424,13 +389,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="no_webhook_connection"
             )
-        result = await runtime.client.test_event(
-            ours[0]["id"], call.data.get("event_type", "workout.finished")
-        )
+        try:
+            result = await runtime.client.test_event(
+                ours[0]["id"], call.data.get("event_type", "workout.finished")
+            )
+        except OpenGymError as err:
+            raise _write_failed(err) from err
         _LOGGER.info("openGym test event: %s", result)
 
     async def handle_get_workout_history(call: ServiceCall) -> dict[str, Any]:
-        """Return enriched workout history for the last N days."""
         entry = _entry_for_call(hass, call)
         runtime: OpenGymRuntime = entry.runtime_data
         await runtime.coordinator.async_refresh()
@@ -477,7 +444,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         }
 
     async def handle_get_routines(call: ServiceCall) -> dict[str, Any]:
-        """Return the saved routines with their exercises."""
         entry = _entry_for_call(hass, call)
         runtime: OpenGymRuntime = entry.runtime_data
         await runtime.coordinator.async_refresh()
@@ -664,7 +630,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: OpenGymConfigEntry) -> bool:
-    """Set up openGym from a config entry."""
     runtime = OpenGymRuntime(hass, entry)
     await runtime.async_setup()
     entry.runtime_data = runtime
@@ -729,8 +694,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenGymConfigEntry) -> b
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: OpenGymConfigEntry) -> None:
-    """Reload when the options changed — not for data-only updates such as a
-    renewed token, which the running entry already uses."""
     runtime = getattr(entry, "runtime_data", None)
     if runtime is not None and dict(entry.options) == runtime.options:
         return
@@ -746,13 +709,11 @@ def _others_want_sentences(hass: HomeAssistant, entry: OpenGymConfigEntry) -> bo
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: OpenGymConfigEntry) -> None:
-    """Last openGym entry removed: take the Assist sentences with it."""
     if not _others_want_sentences(hass, entry):
         await async_remove_sentences(hass)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: OpenGymConfigEntry) -> bool:
-    """Unload a config entry."""
     if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         await entry.runtime_data.async_unload()
     return unload_ok

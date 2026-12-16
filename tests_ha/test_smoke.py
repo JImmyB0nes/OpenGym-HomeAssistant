@@ -1,10 +1,3 @@
-"""Smoke test of openGym in a real Home Assistant core with a mocked openGym API.
-
-Runs in CI (job "tests-ha"). Locally:
-
-    pip install -r tests_ha/requirements.txt
-    pytest tests_ha -q
-"""
 from __future__ import annotations
 
 import json
@@ -299,11 +292,6 @@ async def test_options_and_fast_tick(hass: HomeAssistant, aioclient_mock) -> Non
 
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_healthy_without_watch_or_admin(hass: HomeAssistant, aioclient_mock, caplog) -> None:
-    """0.10.1: a healthy setup shows no "unavailable" entities.
-
-    No watch paired -> no watch sensors; no admin -> no live presence
-    entities; the rest timer is idle, the Coach buttons usable.
-    """
     entry = await _setup(hass, aioclient_mock, admin=False, links=False)
     reg = er.async_get(hass)
     ents = er.async_entries_for_config_entry(reg, entry.entry_id)

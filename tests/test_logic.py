@@ -1,5 +1,3 @@
-"""Pure helpers in logic.py: plan edits, Coach apply, HR zones, watch HR."""
-
 from __future__ import annotations
 
 import copy
@@ -78,7 +76,6 @@ class TestPlanEdits(unittest.TestCase):
         self.assertEqual(s["bodyweight"][1]["w"], 79.9)
 
     def test_weighin_keeps_document_unit(self):
-        """A lb weigh-in on a kg profile converts; the document unit stays kg."""
         s = logic.set_weighin({"unit": "kg", "bodyweight": []}, "2026-11-14", 176.0, "lb")
         self.assertEqual(s["unit"], "kg")
         self.assertAlmostEqual(s["bodyweight"][0]["w"], 79.8)
@@ -86,7 +83,6 @@ class TestPlanEdits(unittest.TestCase):
         self.assertEqual(s["bodyweight"][1]["w"], 79.5)
 
     def test_edits_reapply_on_fresh_document(self):
-        """Conflict retry re-runs the same edit on the server's newer copy."""
         server = _state()
         server["dayPlan"]["2026-11-12"] = "pull"
         edit = lambda st: logic.set_rest_day(st, MON)  # noqa: E731

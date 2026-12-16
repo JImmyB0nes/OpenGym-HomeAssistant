@@ -1,19 +1,3 @@
-"""Regression tests for the 0.11.4 fixes.
-
-Each test fails on 0.11.3 and passes now:
-
-1. `muscle_days` broke out of the search too early (len(MUSCLES) instead of
-   the slugs openGym's map actually knows), so a muscle trained only in older
-   sessions was reported as 999 days — and its binary_sensor never said
-   "recovering".
-2. `week_sets` counts openGym's extra map slugs (serratus, obliques,
-   hip-flexors, tibialis) that have no `weekly_sets_*` entity of their own.
-   The muscle-balance total and the 12-week history must use the same basis
-   as the sensors, otherwise state and sensors disagree.
-3. `OpenGymOptionsFlow` must get the config entry from core, not read
-   `.config_entry` off a plain `OptionsFlow` (AttributeError on 2024.11.0).
-"""
-
 from __future__ import annotations
 
 import unittest
@@ -37,8 +21,6 @@ def state_with(*workouts) -> OpenGymState:
 
 
 class MuscleDays(unittest.TestCase):
-    """The break must wait for *all* map slugs, not the 14 entity groups."""
-
     def test_muscle_from_old_workout_is_not_999(self):
         workouts = [
             {"d": (MONDAY + timedelta(days=6)).isoformat(), "entries":
@@ -78,8 +60,6 @@ class MuscleDays(unittest.TestCase):
 
 
 class TrackedWeekSets(unittest.TestCase):
-    """Balance total, history total and the weekly_sets_* sensors: one basis."""
-
     def setUp(self):
         self.state = OpenGymState({
             "unit": "kg",
@@ -126,9 +106,6 @@ class TrackedWeekSets(unittest.TestCase):
 
 
 class FlowWiring(unittest.TestCase):
-    """The options flow must get its entry from core, not from a property
-    that 2024.11.0–2024.11.3 do not have on OptionsFlow."""
-
     def test_options_flow_keeps_its_own_entry_reference(self):
         src = (COMP / "config_flow.py").read_text()
         factory = src[src.index("def async_get_options_flow"):src.index("class OpenGymOptionsFlow")]

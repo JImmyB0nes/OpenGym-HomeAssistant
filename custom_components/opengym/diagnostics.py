@@ -1,5 +1,3 @@
-"""Diagnostics for the openGym integration."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -18,7 +16,6 @@ def _mask(value: str | None) -> str | None:
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> dict[str, Any]:
-    """Return diagnostics with secrets removed."""
     runtime = getattr(entry, "runtime_data", None)
     coordinator = getattr(runtime, "coordinator", None) if runtime else None
     state = coordinator.data if coordinator else None

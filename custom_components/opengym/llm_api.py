@@ -1,12 +1,3 @@
-"""openGym tools for AI conversation agents (Home Assistant's LLM API).
-
-Pick "openGym" under the conversation agent's *Control Home Assistant*
-options (next to "Assist" if you like): the model can then look things up
-itself — "How did my deadlift develop since summer?", "Which muscles did I
-neglect this month?" — instead of only the fixed Assist sentences.
-Read-only: the tools never change anything in openGym.
-"""
-
 from __future__ import annotations
 
 from datetime import timedelta
@@ -33,7 +24,6 @@ MAX_POINTS = 40
 
 @callback
 def async_setup_llm_api(hass: HomeAssistant) -> None:
-    """Register the openGym API once per Home Assistant instance."""
     if hass.data.get(f"{DOMAIN}_llm_api"):
         return
     try:
@@ -43,7 +33,6 @@ def async_setup_llm_api(hass: HomeAssistant) -> None:
 
 
 def _state(hass: HomeAssistant):
-    """The first loaded openGym entry's state and coordinator."""
     for entry in hass.config_entries.async_entries(DOMAIN):
         runtime = getattr(entry, "runtime_data", None)
         if runtime is not None and runtime.coordinator.data is not None:
@@ -52,7 +41,6 @@ def _state(hass: HomeAssistant):
 
 
 def _sample(points: list[Any], limit: int = MAX_POINTS) -> list[Any]:
-    """Thin a long series evenly, always keeping the first and the last point."""
     if len(points) <= limit:
         return points
     step = (len(points) - 1) / (limit - 1)
@@ -60,8 +48,6 @@ def _sample(points: list[Any], limit: int = MAX_POINTS) -> list[Any]:
 
 
 class OpenGymLLMAPI(llm.API):
-    """The openGym tool set."""
-
     async def async_get_api_instance(self, llm_context: llm.LLMContext) -> llm.APIInstance:
         return llm.APIInstance(
             api=self,

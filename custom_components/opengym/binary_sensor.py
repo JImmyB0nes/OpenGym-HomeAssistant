@@ -1,5 +1,3 @@
-"""Binary sensor platform for the openGym integration."""
-
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -28,7 +26,6 @@ async def async_setup_entry(
     entry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up openGym binary sensors."""
     coordinator: OpenGymDataCoordinator = entry.runtime_data.coordinator
     entities: list[BinarySensorEntity] = [
         RestDaySensor(coordinator, entry),
@@ -74,8 +71,6 @@ async def async_setup_entry(
 
 
 class RestDaySensor(CoordinatorEntity[OpenGymDataCoordinator], BinarySensorEntity):
-    """On when no session is planned for today."""
-
     _attr_has_entity_name = True
     _attr_translation_key = "rest_day"
     _attr_icon = "mdi:couch"
@@ -99,12 +94,6 @@ class RestDaySensor(CoordinatorEntity[OpenGymDataCoordinator], BinarySensorEntit
 
 
 class ActiveWorkoutSensor(CoordinatorEntity[OpenGymDataCoordinator], BinarySensorEntity):
-    """On while a workout is running right now (live presence).
-
-    openGym only exposes live presence through the admin endpoint; without
-    admin rights the sensor is not created.
-    """
-
     _attr_has_entity_name = True
     _attr_translation_key = "active_workout"
     _attr_icon = "mdi:dumbbell"
@@ -152,8 +141,6 @@ class ActiveWorkoutSensor(CoordinatorEntity[OpenGymDataCoordinator], BinarySenso
 
 
 class _WorkedOutSensor(CoordinatorEntity[OpenGymDataCoordinator], BinarySensorEntity):
-    """Base for "did we train" sensors."""
-
     _attr_has_entity_name = True
     _attr_icon = "mdi:dumbbell"
 
@@ -170,8 +157,6 @@ class _WorkedOutSensor(CoordinatorEntity[OpenGymDataCoordinator], BinarySensorEn
 
 
 class WorkedOutTodaySensor(_WorkedOutSensor):
-    """On when a workout was logged today."""
-
     def __init__(self, coordinator, entry) -> None:
         super().__init__(coordinator, entry, "worked_out_today")
 
@@ -185,8 +170,6 @@ class WorkedOutTodaySensor(_WorkedOutSensor):
 
 
 class WorkedOutThisWeekSensor(_WorkedOutSensor):
-    """On when any workout happened in the last 7 days."""
-
     def __init__(self, coordinator, entry) -> None:
         super().__init__(coordinator, entry, "worked_out_this_week")
 
@@ -202,8 +185,6 @@ class WorkedOutThisWeekSensor(_WorkedOutSensor):
 
 
 class MuscleRecoverySensor(CoordinatorEntity[OpenGymDataCoordinator], BinarySensorEntity):
-    """On while a muscle group is still in its recovery window."""
-
     _attr_has_entity_name = True
     _attr_icon = "mdi:sleep"
 
@@ -231,15 +212,12 @@ class MuscleRecoverySensor(CoordinatorEntity[OpenGymDataCoordinator], BinarySens
 
 
 def _iso_ms(value: Any) -> str | None:
-    """openGym presence times are epoch milliseconds."""
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
     return datetime.fromtimestamp(value / 1000, tz=timezone.utc).isoformat()
 
 
 class _NudgeBase(CoordinatorEntity[OpenGymDataCoordinator], BinarySensorEntity):
-    """Today's standing from GET /api/nudge-check (the app's own nudge rule)."""
-
     _attr_has_entity_name = True
 
     def __init__(self, coordinator, entry, key: str) -> None:
@@ -263,8 +241,6 @@ class _NudgeBase(CoordinatorEntity[OpenGymDataCoordinator], BinarySensorEntity):
 
 
 class DayDoneSensor(_NudgeBase):
-    """On once today has a workout or a day note (sick, travel...)."""
-
     _attr_icon = "mdi:check-decagram"
 
     def __init__(self, coordinator, entry) -> None:
@@ -277,8 +253,6 @@ class DayDoneSensor(_NudgeBase):
 
 
 class NudgePendingSensor(_NudgeBase):
-    """On while openGym's nudge rule would still remind you today."""
-
     _attr_icon = "mdi:bell-ring"
 
     def __init__(self, coordinator, entry) -> None:
@@ -291,8 +265,6 @@ class NudgePendingSensor(_NudgeBase):
 
 
 class TrainingNowSensor(CoordinatorEntity[OpenGymDataCoordinator], BinarySensorEntity):
-    """On while a session runs: live presence (admin), else recent watch events."""
-
     _attr_has_entity_name = True
     _attr_translation_key = "training_now"
     _attr_device_class = BinarySensorDeviceClass.RUNNING
@@ -323,8 +295,6 @@ class TrainingNowSensor(CoordinatorEntity[OpenGymDataCoordinator], BinarySensorE
 
 
 class MemberInactiveSensor(CoordinatorEntity[OpenGymDataCoordinator], BinarySensorEntity):
-    """Trainer view: on when the member trained nothing for the inactive window."""
-
     _attr_has_entity_name = True
     _attr_translation_key = "member_inactive"
     _attr_device_class = BinarySensorDeviceClass.PROBLEM

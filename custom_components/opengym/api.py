@@ -1,5 +1,3 @@
-"""HTTP client for the openGym REST API (api/openapi.yaml of DuarteSantos8/openGym)."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -11,23 +9,20 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 
 class OpenGymError(Exception):
-    """Base error."""
+    pass
 
 
 class OpenGymUnauthorizedError(OpenGymError):
-    """Session invalid or expired."""
+    pass
 
 
 class OpenGymConnectionError(OpenGymError):
-    """Server unreachable or bad response."""
-
     def __init__(self, message: str, status: int | None = None, body: str | None = None) -> None:
         super().__init__(message)
         self.status = status
         self.body = body
 
     def server_message(self) -> tuple[str | None, str | None]:
-        """openGym's own `{error, code}` from the response body, if it sent one."""
         import json
 
         try:
@@ -43,12 +38,6 @@ class OpenGymConnectionError(OpenGymError):
 
 
 class OpenGymConflictError(OpenGymError):
-    """PUT /api/data was refused with 409: another client wrote first.
-
-    Carries the server's current document and revision so the caller can
-    re-apply its change and retry (openapi: putData 409).
-    """
-
     def __init__(self, rev: int, state: dict[str, Any] | None) -> None:
         super().__init__(f"revision conflict (server rev {rev})")
         self.rev = rev
@@ -56,12 +45,17 @@ class OpenGymConflictError(OpenGymError):
 
 
 class OpenGymFeatureOffError(OpenGymError):
-    """The instance does not offer this feature (Coach 503 `off`, integrations 404)."""
+    pass
+
+
+def _rev(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 class OpenGymApiClient:
-    """Talks to one openGym instance, authenticated with a Bearer token."""
-
     def __init__(
         self,
         hass: HomeAssistant,
@@ -74,7 +68,6 @@ class OpenGymApiClient:
 
     @property
     def base_url(self) -> str:
-        """Root URL of the instance; the update entity reads /api/health there."""
         return self._url
 
     async def _request(
@@ -105,8 +98,11 @@ class OpenGymApiClient:
                         body = await resp.json(content_type=None)
                     except ValueError:
                         body = {}
+                    if not isinstance(body, dict):
+                        body = {}
+                    state = body.get("state")
                     raise OpenGymConflictError(
-                        int((body or {}).get("rev") or 0), (body or {}).get("state")
+                        _rev(body.get("rev")), state if isinstance(state, dict) else None
                     )
                 if resp.status >= 400:
                     body = await resp.text()
@@ -116,7 +112,13 @@ class OpenGymApiClient:
                         body=body[:2000],
                     )
                 if resp.content_type and "json" in resp.content_type:
-                    return await resp.json()
+                    data = await resp.json()
+                    if not isinstance(data, dict):
+                        raise OpenGymConnectionError(
+                            f"{method} {path}: expected a JSON object, got {type(data).__name__}",
+                            status=resp.status,
+                        )
+                    return data
                 if method == "GET":
                     raise OpenGymConnectionError(
                         f"{method} {path}: expected JSON, got {resp.content_type or 'no content type'}",
@@ -131,12 +133,6 @@ class OpenGymApiClient:
             raise OpenGymConnectionError(f"{method} {path}: {err}") from err
 
     async def _optional(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
-        """A request to a feature the instance may not offer.
-
-        404 (route unknown / integrations switched off) and 503 (Coach not set
-        up) become OpenGymFeatureOffError, so callers can hide the feature
-        without logging an error.
-        """
         try:
             return await self._request(method, path, **kwargs)
         except OpenGymConnectionError as err:
@@ -146,12 +142,6 @@ class OpenGymApiClient:
 
 
     async def check_connection(self) -> None:
-        """Public endpoint, no auth needed. Raises on unreachable host.
-
-        Also raises when the answer is not openGym's JSON (e.g. an HTML page
-        from a reverse proxy or the wrong port), so the user gets
-        "cannot connect" right away instead of a confusing pairing error.
-        """
         data = await self._request("GET", "/api/config", auth=False)
         if not isinstance(data, dict) or "invite_only" not in data:
             raise OpenGymConnectionError(
@@ -159,7 +149,6 @@ class OpenGymApiClient:
             )
 
     async def redeem_pairing_code(self, code: str) -> str:
-        """Turn an 8-character pairing code into a Bearer token."""
         data = await self._request(
             "POST", "/api/pair/redeem", payload={"code": code}, auth=False
         )
@@ -170,14 +159,12 @@ class OpenGymApiClient:
         return token
 
     async def me(self) -> dict[str, Any]:
-        """Who am I; may hand back a renewed token for Bearer sessions."""
         data = await self._request("GET", "/api/me")
         if token := data.get("token"):
             self.token = token
         return data
 
     async def admin_users(self) -> list[dict[str, Any]] | None:
-        """Admin rows with live presence; None when not an admin."""
         try:
             data = await self._request("GET", "/api/admin/users")
         except OpenGymConnectionError as err:
@@ -189,7 +176,6 @@ class OpenGymApiClient:
     async def connect_webhook(
         self, url: str, label: str, events: list[str]
     ) -> dict[str, Any]:
-        """Create a webhook connection; the answer reveals the secret once."""
         return await self._request(
             "POST",
             "/api/integrations/connect",
@@ -203,47 +189,42 @@ class OpenGymApiClient:
 
 
     async def get_state(self) -> tuple[dict[str, Any] | None, int]:
-        """The whole app state and its server revision."""
         data = await self._request("GET", "/api/data")
         if not isinstance(data, dict) or "state" not in data:
             raise OpenGymConnectionError("GET /api/data: answer without a state document")
-        return data.get("state"), int(data.get("rev", 0))
+        state = data.get("state")
+        if state is not None and not isinstance(state, dict):
+            raise OpenGymConnectionError("GET /api/data: the state document is not an object")
+        return state, _rev(data.get("rev"))
 
     async def put_state(self, state: dict[str, Any], base_rev: int) -> dict[str, Any]:
-        """Conditional write; 409 on revision mismatch."""
         return await self._request(
             "PUT", "/api/data", payload={"state": state, "baseRev": base_rev}
         )
 
     async def get_rev(self) -> int:
-        """`GET /api/data/rev`: the document revision without the document."""
         data = await self._optional("GET", "/api/data/rev")
-        return int(data.get("rev") or 0)
+        return _rev(data.get("rev"))
 
     async def nudge_check(self, day: str) -> dict[str, Any]:
-        """`GET /api/nudge-check?date=YYYY-MM-DD` -> {date, done, nudge, rev}."""
         return await self._optional("GET", "/api/nudge-check", params={"date": day})
 
 
     async def start_rest_timer(self, seconds: float, device_id: str | None = None) -> None:
-        """`POST /api/push/rest-timer` {seconds, deviceId?} (1..3600 s)."""
         payload: dict[str, Any] = {"seconds": seconds}
         if device_id:
             payload["deviceId"] = device_id
         await self._request("POST", "/api/push/rest-timer", payload=payload)
 
     async def cancel_rest_timer(self, device_id: str | None = None) -> None:
-        """`POST /api/push/rest-timer/cancel` {deviceId?} (idempotent)."""
         payload: dict[str, Any] = {"deviceId": device_id} if device_id else {}
         await self._request("POST", "/api/push/rest-timer/cancel", payload=payload)
 
 
     async def coach_status(self) -> dict[str, Any]:
-        """`GET /api/coach/status` (CoachStatus); FeatureOff when the Coach is off."""
         return await self._optional("GET", "/api/coach/status")
 
     async def coach_review(self, note: str | None = None, lang: str | None = None) -> dict[str, Any]:
-        """`POST /api/coach/review` {note?, lang?} -> 202 job queued."""
         payload: dict[str, Any] = {}
         if note:
             payload["note"] = note
@@ -252,8 +233,6 @@ class OpenGymApiClient:
         return await self._optional("POST", "/api/coach/review", payload=payload)
 
     async def coach_ask(self, text: str, lang: str | None = None) -> dict[str, Any]:
-        """`POST /api/coach/ask` {text, lang?} -> 202 job queued; the answer
-        arrives as a pending proposal (kind `ask`, `answer`) on /status."""
         payload: dict[str, Any] = {"text": text}
         if lang:
             payload["lang"] = lang
@@ -262,8 +241,6 @@ class OpenGymApiClient:
     async def coach_debrief(
         self, workout_id: str | None = None, lang: str | None = None
     ) -> dict[str, Any]:
-        """`POST /api/coach/debrief` {workoutId?, lang?} -> 202 job queued
-        (no workout id: the latest session)."""
         payload: dict[str, Any] = {}
         if workout_id:
             payload["workoutId"] = str(workout_id)[:40]
@@ -272,15 +249,9 @@ class OpenGymApiClient:
         return await self._optional("POST", "/api/coach/debrief", payload=payload)
 
     async def coach_cohort(self) -> dict[str, Any]:
-        """`GET /api/coach/cohort` (CoachCohort): medians of those who share."""
         return await self._optional("GET", "/api/coach/cohort")
 
     async def trainer_members(self, inactive_days: int = 7) -> dict[str, Any]:
-        """`GET /api/trainer/members` -> {today, members[], requests, leads}.
-
-        403 (not a trainer) and 404 (`trainers-off`) mean "no trainer view":
-        both become OpenGymFeatureOffError.
-        """
         try:
             return await self._optional(
                 "GET", "/api/trainer/members", params={"inactive": str(int(inactive_days))}
@@ -296,7 +267,6 @@ class OpenGymApiClient:
         rejected: list[str] | None = None,
         dismissed: bool = False,
     ) -> None:
-        """`POST /api/coach/pending/resolve` {accepted?, rejected?, dismissed?}."""
         payload: dict[str, Any] = {}
         if accepted is not None:
             payload["accepted"] = accepted
@@ -308,12 +278,10 @@ class OpenGymApiClient:
 
 
     async def watch_links(self) -> list[dict[str, Any]]:
-        """`GET /api/watch/links` -> the paired watches {id, name, created, seen}."""
         data = await self._optional("GET", "/api/watch/links")
         return list(data.get("links") or [])
 
     async def watch_events(self) -> dict[str, Any]:
-        """`GET /api/watch/events` -> {events, paired, seen}. Read-only peek, never acked."""
         return await self._optional("GET", "/api/watch/events")
 
 
@@ -321,17 +289,14 @@ class OpenGymApiClient:
         return await self._request("GET", "/api/integrations")
 
     async def list_integrations_optional(self) -> dict[str, Any]:
-        """Like list_integrations, but FeatureOff when integrations are switched off."""
         return await self._optional("GET", "/api/integrations")
 
     async def integration_log(self, connection_id: str) -> dict[str, Any]:
-        """`GET /api/integrations/log?id=` -> {log[], queued, failed}."""
         return await self._optional(
             "GET", "/api/integrations/log", params={"id": connection_id}
         )
 
     async def retry_integration(self, connection_id: str) -> dict[str, Any]:
-        """`POST /api/integrations/retry` {id} -> {requeued, connection}."""
         return await self._optional(
             "POST", "/api/integrations/retry", payload={"id": connection_id}
         )

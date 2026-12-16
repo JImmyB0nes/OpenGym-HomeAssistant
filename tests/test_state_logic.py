@@ -1,8 +1,3 @@
-"""Pure-logic tests for openGym's OpenGymState (no HA install needed).
-
-Run:  python3 -m unittest discover tests
-"""
-
 from __future__ import annotations
 
 import unittest
@@ -143,10 +138,6 @@ class Detail(unittest.TestCase):
 
 
 class WeekStartSetting(unittest.TestCase):
-    """openGym's `weekStart: 0` (Sunday) must move every weekly window, not
-    just the streak — sensors, cards and plan views used to disagree.
-    Wednesday 18 Nov 2026: the Sunday week runs 15..21, the Monday week 16..22."""
-
     WEDNESDAY = date(2026, 11, 18)
 
     @staticmethod
@@ -179,8 +170,6 @@ class WeekStartSetting(unittest.TestCase):
 
 
 class HistoryDigest(unittest.TestCase):
-    """The statistics import must only run when history actually moved."""
-
     def test_stable_and_moves(self):
         s = sample_state()
         self.assertEqual(s.history_digest(), s.history_digest())

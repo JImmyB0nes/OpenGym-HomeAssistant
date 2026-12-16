@@ -1,16 +1,3 @@
-"""Pure helpers (no Home Assistant imports) for state edits and derived values.
-
-Everything here works on plain dicts so it can be unit-tested without HA and
-re-applied to a fresh document after a 409 conflict (see
-`OpenGymRuntime.async_mutate_state`).
-
-Shapes follow openGym's `api/openapi.yaml` (State, Presence, CoachProposal,
-IntegrationConnection) and the app's own readers:
-- `dayPlan`   ISO date -> routine id or "rest" (wins over `week`)
-- `dayNotes`  ISO date -> {tag?, text?, _ts}   (frontend/src/lib/day-notes.js)
-- coach scalar changes as in frontend/src/lib/coach.js (currentValue / CHANGE_APPLY)
-"""
-
 from __future__ import annotations
 
 import copy
@@ -24,8 +11,6 @@ NOTE_MAX = 500
 
 
 class PlanEditError(ValueError):
-    """A plan edit that cannot be applied (translated in the service layer)."""
-
     def __init__(self, key: str, **placeholders: Any) -> None:
         super().__init__(key)
         self.key = key
@@ -41,7 +26,6 @@ def _routines(state: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def planned_routine_id(state: dict[str, Any], day: date) -> str | None:
-    """Routine id planned on `day` (dayPlan override first, then `week`), None for rest."""
     plan = state.get("dayPlan") or {}
     rid = plan.get(day.isoformat()) if isinstance(plan, dict) else None
     if rid is None:
@@ -55,7 +39,6 @@ def planned_routine_id(state: dict[str, Any], day: date) -> str | None:
 
 
 def set_rest_day(state: dict[str, Any], day: date) -> dict[str, Any]:
-    """Mark `day` as rest via a dayPlan override."""
     plan = dict(state.get("dayPlan") or {})
     plan[day.isoformat()] = "rest"
     state["dayPlan"] = plan
@@ -63,7 +46,6 @@ def set_rest_day(state: dict[str, Any], day: date) -> dict[str, Any]:
 
 
 def clear_day_override(state: dict[str, Any], day: date) -> dict[str, Any]:
-    """Drop a dayPlan override so the weekly plan applies again."""
     plan = dict(state.get("dayPlan") or {})
     plan.pop(day.isoformat(), None)
     state["dayPlan"] = plan
@@ -71,7 +53,6 @@ def clear_day_override(state: dict[str, Any], day: date) -> dict[str, Any]:
 
 
 def weekly_routine_id(state: dict[str, Any], day: date) -> str | None:
-    """Routine id the weekly plan (`week`, no dayPlan override) puts on `day`."""
     week = state.get("week") or {}
     rid = week.get(str((day.weekday() + 1) % 7)) if isinstance(week, dict) else None
     if isinstance(rid, list):
@@ -82,11 +63,6 @@ def weekly_routine_id(state: dict[str, Any], day: date) -> str | None:
 
 
 def set_day_routine(state: dict[str, Any], day: date, routine_id: str | None) -> dict[str, Any]:
-    """Plan `routine_id` (None = rest) on `day`.
-
-    Matching the weekly plan drops the override instead of writing one, so
-    picking "what was planned anyway" leaves the document as the app would.
-    """
     if routine_id is not None and str(routine_id) not in _routines(state):
         raise PlanEditError("unknown_routine", routine=routine_id)
     if weekly_routine_id(state, day) == (str(routine_id) if routine_id else None):
@@ -98,7 +74,6 @@ def set_day_routine(state: dict[str, Any], day: date, routine_id: str | None) ->
 
 
 def move_day(state: dict[str, Any], from_day: date, to_day: date) -> dict[str, Any]:
-    """Move the session planned on `from_day` to `to_day` (from becomes rest)."""
     if from_day == to_day:
         raise PlanEditError("same_day")
     rid = planned_routine_id(state, from_day)
@@ -119,11 +94,6 @@ def add_day_note(
     tag: str | None = None,
     text: str | None = None,
 ) -> dict[str, Any]:
-    """Write a day note (excuses the day from nudges); empty note clears it.
-
-    Like the app, only today and earlier days take a note, and a cleared
-    note is a stamped empty entry rather than a deleted key.
-    """
     if day > today:
         raise PlanEditError("note_future")
     if tag is not None and tag not in DAY_NOTE_TAGS:
@@ -143,12 +113,6 @@ def add_day_note(
 def set_weighin(
     state: dict[str, Any], day: str, weight: float, unit: str | None = None
 ) -> dict[str, Any]:
-    """Upsert the day's weigh-in (`bodyweight[].w`).
-
-    openGym stores weigh-ins in the profile's unit (`state.unit`). A weight
-    given in the other unit is converted; the profile's unit is never
-    changed (that is an app setting, not part of a weigh-in).
-    """
     profile_unit = "lb" if state.get("unit") == "lb" else "kg"
     value = convert_weight(float(weight), unit or profile_unit, profile_unit)
     entries = [dict(b) for b in (state.get("bodyweight") or []) if isinstance(b, dict)]
@@ -173,12 +137,6 @@ ROUTINE_NAME_SEEN = 80
 
 
 def coach_accept_mode(pending: dict[str, Any] | None) -> str | None:
-    """How HA can accept the waiting proposal.
-
-    "ack"    debrief: nothing to apply, accepting just records it
-    "apply"  review whose every change is a scalar HA can apply
-    None     nothing pending, or a plan bundle / structural change (use the app)
-    """
     if not isinstance(pending, dict):
         return None
     kind = pending.get("kind")
@@ -210,13 +168,6 @@ def _coach_current(state: dict[str, Any], change: dict[str, Any]) -> Any:
 def apply_coach_changes(
     state: dict[str, Any], pending: dict[str, Any], now_ms: int
 ) -> tuple[list[str], list[str]]:
-    """Apply a review's scalar changes in place; returns (accepted_ids, stale_ids).
-
-    A change is stale (skipped, reported as rejected) when what it names is
-    gone or `before` no longer matches the plan, like the app's markStale.
-    Before touching anything a {routines, week} snapshot is pushed onto
-    `coach.snapshots` (max 3) so the app's "Undo" can revert it.
-    """
     accepted: list[str] = []
     stale: list[str] = []
     todo: list[dict[str, Any]] = []
@@ -257,7 +208,6 @@ def apply_coach_changes(
 
 
 def coach_summary(status: dict[str, Any] | None) -> dict[str, Any]:
-    """State + attributes for the Coach status sensor from GET /api/coach/status."""
     status = status or {}
     job = status.get("job") or None
     pending = status.get("pending") or None
@@ -298,7 +248,6 @@ HR_ZONES = ((1, 0.50), (2, 0.60), (3, 0.70), (4, 0.80), (5, 0.90))
 
 
 def hr_value(raw: Any) -> dict[str, int] | None:
-    """openGym stores HR as {avg, max}; older data may hold a plain number."""
     if isinstance(raw, (int, float)) and not isinstance(raw, bool):
         v = round(raw)
         return {"avg": v, "max": v} if BPM_MIN <= v <= BPM_MAX else None
@@ -314,7 +263,6 @@ def hr_value(raw: Any) -> dict[str, int] | None:
 
 
 def hr_zone(bpm: float | None, max_hr: float) -> int | None:
-    """Zone 1-5 by % of max HR (50/60/70/80/90 %); 0 below zone 1."""
     if bpm is None or not max_hr:
         return None
     pct = bpm / max_hr
@@ -334,7 +282,6 @@ def hr_zone_bounds(max_hr: float) -> dict[str, list[int]]:
 
 
 def latest_watch_hr(events: list[dict[str, Any]] | None) -> dict[str, Any] | None:
-    """Newest heart rate in the watch queue (setDone/setHr `hr`, or `restHr`)."""
     best: dict[str, Any] | None = None
     for i, ev in enumerate(events or []):
         if not isinstance(ev, dict):
@@ -353,7 +300,6 @@ def latest_watch_hr(events: list[dict[str, Any]] | None) -> dict[str, Any] | Non
 
 
 def presence_progress(presence: dict[str, Any] | None) -> dict[str, Any]:
-    """Exercise x/y and sets done/total from a Presence snapshot."""
     p = presence or {}
 
     def _int(key: str) -> int | None:
@@ -372,13 +318,11 @@ def presence_progress(presence: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def clamp_rest_seconds(seconds: float | None, default: float | None) -> int:
-    """Seconds for POST /api/push/rest-timer: 1..3600, falling back to restSec / 90."""
     value = seconds if seconds else (default if isinstance(default, (int, float)) and default > 0 else 90)
     return int(max(1, min(3600, round(float(value)))))
 
 
 def week_prs(workouts: list[dict[str, Any]], monday: date, today: date) -> int:
-    """Personal records set in workouts of this calendar week (`prs` ids)."""
     count = 0
     for w in workouts:
         d = str(w.get("d") or "")[:10]
@@ -388,7 +332,6 @@ def week_prs(workouts: list[dict[str, Any]], monday: date, today: date) -> int:
 
 
 def weight_trend(bodyweight: list[dict[str, Any]], points: int = 12) -> list[dict[str, Any]]:
-    """The last `points` weigh-ins as [{d, w}], oldest first."""
     rows = [
         {"d": b.get("d"), "w": float(b["w"])}
         for b in bodyweight
@@ -401,11 +344,6 @@ def weight_trend(bodyweight: list[dict[str, Any]], points: int = 12) -> list[dic
 def our_connections(
     connections: list[dict[str, Any]], webhook_id: str | None
 ) -> list[dict[str, Any]]:
-    """The webhook connections that point at this HA entry.
-
-    openGym masks `info.url` (`https://ha…/api/webhook/…7f3a`), so match on
-    the visible tail of our webhook id, falling back to the default label.
-    """
     hooks = [c for c in connections or [] if c.get("provider") == "webhook" or c.get("kind") == "webhook"]
     if webhook_id:
         tail = webhook_id[-4:]
@@ -416,7 +354,6 @@ def our_connections(
 
 
 def failing_connection(conn: dict[str, Any]) -> bool:
-    """A connection that needs attention (deliveries failed for good)."""
     return conn.get("status") == "attention" or int(conn.get("failed") or 0) > 0
 
 
@@ -468,10 +405,6 @@ GLYPH_LEGACY: dict[str, str] = {
 
 
 def routine_glyph(raw: Any) -> str | None:
-    """openGym's icon key for a routine's `emoji` value (glyphs.js glyphOf).
-
-    None for a value that is neither a known key nor a known emoji.
-    """
     if not raw or not isinstance(raw, str):
         return GLYPH_DEFAULT
     value = raw.strip()
@@ -486,7 +419,6 @@ def routine_glyph(raw: Any) -> str | None:
 
 
 def routine_icon(raw: Any) -> str:
-    """Material Design icon for a routine's `emoji` value; never the raw key."""
     key = routine_glyph(raw)
     return GLYPH_MDI.get(key or "", GLYPH_FALLBACK_MDI)
 
@@ -548,7 +480,6 @@ def canonical_muscle(value: Any) -> str | None:
 
 
 def custom_muscle_weights(ex: dict[str, Any]) -> dict[str, float]:
-    """muscles.js weightsOf() for a custom exercise or a history snapshot."""
     weights = ex.get("muscleWeights")
     if isinstance(weights, dict):
         snap = {
@@ -586,7 +517,6 @@ def custom_muscle_weights(ex: dict[str, Any]) -> dict[str, float]:
 
 
 def cap_words(text: str) -> str:
-    """format.js capWords: upper-case the first letter of every word."""
     out = []
     prev = ""
     for ch in text:
@@ -600,12 +530,6 @@ STREAK_FREEZE_MAX = 2
 
 
 def week_streak(workout_days: list[date], today: date, week_start: int = 0) -> dict[str, Any]:
-    """openGym's week streak: weeks in a row with a workout, with freezes.
-
-    `week_start` is 0 for Monday, 6 for Sunday (date.weekday()). The current
-    week without a workout is open: it neither counts nor breaks the run.
-    """
-
     def key(d: date) -> date:
         return d - timedelta(days=(d.weekday() - week_start) % 7)
 
@@ -665,7 +589,6 @@ def _lang(lang: str | None) -> str:
 
 
 def _fmt_num(value: Any, lang: str) -> str:
-    """1234.5 -> "1,234.5" (en) / "1.234,5" (de); integers without decimals."""
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         return str(value)
     text = f"{value:,.1f}".rstrip("0").rstrip(".")
@@ -679,12 +602,10 @@ def _list(value: Any) -> list[Any]:
 
 
 def _obj(value: Any) -> dict[str, Any]:
-    """A payload field that should be an object; anything else reads as empty."""
     return value if isinstance(value, dict) else {}
 
 
 def logbook_message(event_type: str, event_data: dict[str, Any] | None, lang: str | None = "en") -> str:
-    """One logbook line for an openGym webhook event (payload v1, docs/INTEGRATIONS.md)."""
     t = _LOGBOOK_TEXT[_lang(lang)]
     lang = _lang(lang)
     data = _obj(_obj(event_data).get("data"))
@@ -810,14 +731,12 @@ _SPEECH = {
 
 
 def speech(key: str, lang: str | None, **kwargs: Any) -> str:
-    """A voice answer in German or English (everything else gets English)."""
     lang = _lang(lang)
     fmt = {k: (_fmt_num(v, lang) if isinstance(v, float) else v) for k, v in kwargs.items()}
     return _SPEECH[lang][key].format(**fmt)
 
 
 def speech_next(nxt: dict[str, Any] | None, today: date, lang: str | None) -> str:
-    """'Your next workout is Push, tomorrow. 5 exercises, 18 sets.'"""
     if not nxt:
         return speech("next_none", lang)
     day = date.fromisoformat(nxt["date"])
@@ -850,7 +769,6 @@ LB_PER_KG = 2.20462
 
 
 def convert_weight(value: float, from_unit: str, to_unit: str) -> float:
-    """kg <-> lb, rounded to 0.1 like openGym stores weigh-ins."""
     if from_unit == to_unit:
         return round(value, 1)
     if from_unit == "lb" and to_unit == "kg":
@@ -861,7 +779,6 @@ def convert_weight(value: float, from_unit: str, to_unit: str) -> float:
 
 
 def parse_spoken_number(value: Any) -> float | None:
-    """'80,4' / '80.4' / '80 komma 4' / '80 point 4' / '80 kilo' -> 80.4."""
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return float(value)
     text = str(value or "").strip().lower()
@@ -878,7 +795,6 @@ def parse_spoken_number(value: Any) -> float | None:
 
 
 def debrief_summary(pending: dict[str, Any] | None) -> dict[str, Any]:
-    """The readable part of a debrief proposal (CoachProposal, kind `debrief`)."""
     p = pending or {}
 
     def _texts(key: str) -> list[str]:
@@ -905,13 +821,11 @@ def speech_debrief(result: dict[str, Any], lang: str | None) -> str:
 
 
 def coach_refusal_text(code: str | None, message: str | None, lang: str | None) -> str:
-    """A voice line for a refused Coach job (409 busy, 429 cap, 403 consent...)."""
     reason = message or code or "?"
     return speech("coach_refused", lang, reason=reason.rstrip("."))
 
 
 def coach_notification(kind: str, result: dict[str, Any], lang: str | None) -> tuple[str, str]:
-    """(title, message) for a persistent notification with a late Coach result."""
     de = _lang(lang) == "de"
     if result.get("status") == "failed":
         title = "openGym Coach"
@@ -932,7 +846,6 @@ def coach_notification(kind: str, result: dict[str, Any], lang: str | None) -> t
 
 
 def event_attributes(og_type: str, event_data: dict[str, Any] | None) -> dict[str, Any]:
-    """Flat, automation-friendly attributes for an openGym event (payload v1)."""
     ev = _obj(event_data)
     data = _obj(ev.get("data"))
     out: dict[str, Any] = {"test": bool(ev.get("test"))}
@@ -971,7 +884,6 @@ MUSCLE_NAMES = {
 
 
 def muscle_list(slugs: list[str], lang: str | None) -> str:
-    """"Brust, Schultern und Trizeps" / "chest, shoulders and triceps"."""
     names = [MUSCLE_NAMES[_lang(lang)].get(s, s) for s in slugs]
     if len(names) <= 1:
         return "".join(names)
@@ -979,7 +891,6 @@ def muscle_list(slugs: list[str], lang: str | None) -> str:
 
 
 def recommendation_text(rec: dict[str, Any], lang: str | None) -> str:
-    """Voice/notification line for OpenGymState.recommendation()."""
     if rec.get("kind") == "rest":
         tired = rec.get("fatigued") or []
         if tired:
@@ -994,7 +905,6 @@ def recommendation_text(rec: dict[str, Any], lang: str | None) -> str:
 
 
 def recommendation_state(rec: dict[str, Any], lang: str | None) -> str:
-    """Short sensor state: "Rücken, Bizeps und Waden", "Pause" or "Freie Wahl"."""
     de = _lang(lang) == "de"
     if rec.get("kind") == "rest":
         return "Pause" if de else "Rest"
@@ -1004,7 +914,6 @@ def recommendation_state(rec: dict[str, Any], lang: str | None) -> str:
 
 
 def coach_logbook_message(kind: str, result: dict[str, Any], lang: str | None) -> str:
-    """Logbook line for a Coach result Home Assistant asked for."""
     de = _lang(lang) == "de"
     if result.get("status") == "failed":
         return (f"Coach konnte nicht antworten: {result.get('error')}" if de
@@ -1025,7 +934,6 @@ def coach_logbook_message(kind: str, result: dict[str, Any], lang: str | None) -
 
 
 def ms_to_dt(value: Any):
-    """openGym epoch milliseconds -> aware UTC datetime (None if not a number)."""
     from datetime import datetime, timezone
 
     if not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0:
@@ -1037,7 +945,6 @@ def ms_to_dt(value: Any):
 
 
 def weekly_report_text(report: dict[str, Any], lang: str | None) -> str:
-    """'Diese Woche: 4 Trainings (Plan: 4), 18,2 t Volumen (+12 %), 2 Rekorde: …'."""
     de = _lang(lang) == "de"
     lang = _lang(lang)
     unit = report.get("unit") or "kg"
@@ -1086,7 +993,6 @@ def weekly_report_text(report: dict[str, Any], lang: str | None) -> str:
 
 
 def cohort_reason(cohort: dict[str, Any] | None) -> str | None:
-    """Why there is no comparison: off, not_sharing, too_few — None if there is one."""
     c = cohort or {}
     if c.get("ok"):
         return None
@@ -1098,7 +1004,6 @@ def cohort_reason(cohort: dict[str, Any] | None) -> str | None:
 
 
 def cohort_text(cohort: dict[str, Any] | None, lang: str | None) -> str:
-    """A voice line for the cohort comparison (GET /api/coach/cohort)."""
     de = _lang(lang) == "de"
     lang = _lang(lang)
     reason = cohort_reason(cohort)
@@ -1132,7 +1037,6 @@ def cohort_text(cohort: dict[str, Any] | None, lang: str | None) -> str:
 
 
 def set_goal_weight(state: dict[str, Any], weight: float | None) -> dict[str, Any]:
-    """openGym's goal weight (`targetW`, flat in the document; null = no goal)."""
     value = round(float(weight), 1) if weight else None
     state["targetW"] = value
     settings = state.get("settings")
@@ -1142,7 +1046,6 @@ def set_goal_weight(state: dict[str, Any], weight: float | None) -> dict[str, An
 
 
 def session_logbook_message(started: bool, data: dict[str, Any], lang: str | None) -> str:
-    """'hat ein Training gestartet (Push)' / 'beendete das Training nach 54 min'."""
     de = _lang(lang) == "de"
     name = data.get("name")
     if started:
@@ -1158,7 +1061,6 @@ def session_logbook_message(started: bool, data: dict[str, Any], lang: str | Non
 
 
 def goal_text(done: int, goal: int, lang: str | None) -> str:
-    """Voice line for the weekly workout goal."""
     de = _lang(lang) == "de"
     if not goal:
         return ("Du hast kein Wochenziel und keinen Wochenplan." if de
@@ -1176,7 +1078,6 @@ GOAL_TOLERANCE = 0.05
 
 
 def goal_status(weight: float | None, goal: float | None) -> str | None:
-    """'reached', 'lose' or 'gain' like openGym shows it (None without goal/weight)."""
     if weight is None or goal is None:
         return None
     if abs(goal - weight) < GOAL_TOLERANCE:

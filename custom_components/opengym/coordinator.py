@@ -1,9 +1,3 @@
-"""Polling coordinator for openGym.
-
-Polls `GET /api/data` (the whole app state, parsed into `OpenGymState`) plus
-the small live endpoints (presence, nudge-check, Coach, watch, integrations).
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -49,19 +43,6 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
-    """Polls openGym's state document, plus the small live endpoints.
-
-    Two cadences:
-    - the regular refresh (poll interval, default 15 min) — with a fast
-      path: `GET /api/data/rev` first, the whole document only when the
-      revision moved;
-    - a fast tick (`rev_interval`, default 30 s) that only reads the
-      revision (refreshing on change) and the live bits: presence, watch
-      queue, a running Coach job and the rest timer.
-    Optional features (Coach, watch, integrations, nudge-check) switch
-    themselves off quietly when the instance answers 404/503.
-    """
-
     def __init__(self, hass: HomeAssistant, entry, client: OpenGymApiClient) -> None:
         super().__init__(
             hass,
@@ -145,19 +126,19 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
                         self._update_session()
                         return self.data
             state, rev = await self.client.get_state()
+            self._ok()
+            self.full_fetches += 1
+            self.rev = rev
+            await self._async_update_presence_safe()
+            snapshot = OpenGymState(state)
+            snapshot.lang = getattr(self.hass.config, "language", None) or "en"
+            snapshot.clock = lambda: dt_util.now().replace(tzinfo=None)
+            await self._async_update_extras()
         except OpenGymUnauthorizedError as err:
             self.entry.async_start_reauth(self.hass)
             raise UpdateFailed(f"openGym session invalid: {err}") from err
         except OpenGymError as err:
             raise self._fail(err) from err
-        self._ok()
-        self.full_fetches += 1
-        self.rev = rev
-        await self._async_update_presence_safe()
-        snapshot = OpenGymState(state)
-        snapshot.lang = getattr(self.hass.config, "language", None) or "en"
-        snapshot.clock = lambda: dt_util.now().replace(tzinfo=None)
-        await self._async_update_extras()
         self._update_session()
         self._maybe_auto_debrief(snapshot)
         digest = snapshot.history_digest() if self.import_statistics else None
@@ -191,13 +172,16 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
             _LOGGER.debug("openGym: presence update failed", exc_info=True)
 
     async def _async_update_presence(self) -> None:
-        """Read live presence from the admin endpoint (once per session)."""
         if self.uid is None:
             try:
                 me = await self.client.me()
-                self.uid = str((me.get("user") or {}).get("id"))
             except OpenGymError:
                 return
+            user = me.get("user")
+            uid = user.get("id") if isinstance(user, dict) else None
+            if uid is None:
+                return
+            self.uid = str(uid)
             self._persist_token()
         if self.is_admin is False:
             self.presence = None
@@ -216,8 +200,6 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
 
     @callback
     def _persist_token(self) -> None:
-        """openGym may hand back a renewed token at /api/me: keep it in the
-        entry, or the next start would sign in with the old one."""
         token = self.client.token
         if token and self.entry.data.get("token") != token:
             self.hass.config_entries.async_update_entry(
@@ -225,11 +207,6 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
             )
 
     async def _async_update_extras(self) -> None:
-        """Nudge-check, Coach, watch, integrations, cohort and trainer view.
-
-        Each one is optional: an answer in an unexpected shape from one of
-        them must not take the whole refresh (and every entity) down.
-        """
         for update in (
             self._async_update_nudge,
             self._async_update_coach,
@@ -278,25 +255,20 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
         ]
 
     def weekly_goal(self, today) -> int:
-        """Workouts per week to aim for: the number set in HA, else the plan's."""
         if self.weekly_goal_override:
             return self.weekly_goal_override
         return self.data.planned_sessions(today) if self.data else 0
 
     @property
     def session_trackable(self) -> bool:
-        """Live presence (admin) or a paired watch: sessions can be followed."""
         return bool(self.is_admin) or bool(self.watch_supported and self.watch_links)
 
     def member(self, member_id: str) -> dict[str, Any] | None:
-        """One row of the trainer's member list by member id."""
         return next((m for m in self.members if str(m["member"]["id"]) == member_id), None)
 
 
     @callback
     def _update_session(self) -> None:
-        """Track the session from live presence (admin) or recent watch events,
-        and fire started/ended on the bus when it changes."""
         now = dt_util.utcnow()
         current: dict[str, Any] | None = None
         if self.presence:
@@ -371,7 +343,6 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
         lang: str | None = None,
         notify: bool = False,
     ) -> str:
-        """Queue an `ask` or `debrief` job; returns its id. Raises OpenGymError."""
         if kind == "ask":
             answer = await self.client.coach_ask(question or "", lang)
         else:
@@ -389,11 +360,6 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
         return job_id
 
     async def async_wait_coach(self, job_id: str, timeout: float) -> dict[str, Any] | None:
-        """Poll the Coach until job `job_id` has a result, at most `timeout` s.
-
-        None means still running: the result arrives later as an event (and,
-        when the job was started with `notify`, as a notification).
-        """
         loop = asyncio.get_running_loop()
         deadline = loop.time() + max(0.0, timeout)
         while True:
@@ -406,12 +372,10 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
 
     @callback
     def coach_notify_when_done(self, job_id: str) -> None:
-        """A caller stopped waiting: deliver the result as a notification."""
         if job_id in self.coach_jobs:
             self.coach_jobs[job_id]["notify"] = True
 
     async def _async_collect_coach_results(self) -> None:
-        """Pick up answers/debriefs (and failures) of the jobs HA started."""
         self._expire_coach_jobs()
         status = self.coach or {}
         pending = status.get("pending") or {}
@@ -451,7 +415,6 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
 
     @callback
     def _expire_coach_jobs(self) -> None:
-        """Give up on jobs openGym never finished, so polling stops."""
         now = dt_util.utcnow()
         for job_id, job in list(self.coach_jobs.items()):
             if (now - job["started"]).total_seconds() < COACH_JOB_TIMEOUT:
@@ -484,7 +447,6 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
 
     @callback
     def _maybe_auto_debrief(self, snapshot: OpenGymState) -> None:
-        """Option: ask the Coach for a debrief of each new recent workout."""
         ids = {str(w.get("id")) for w in snapshot.workouts if w.get("id") is not None}
         known, self._known_workouts = self._known_workouts, ids
         if known is None or not self.coach_auto_debrief or not self.coach_enabled:
@@ -511,7 +473,6 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
         self.hass.async_create_task(_debrief(), name="openGym Coach debrief")
 
     async def _async_update_watch(self, links: bool = False) -> bool:
-        """Paired watches (on refresh) and the queued watch events (peek only)."""
         if self.watch_supported is False:
             return False
         before = (self.watch_hr, len(self.watch_links))
@@ -535,7 +496,6 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
         return before != (self.watch_hr, len(self.watch_links))
 
     async def _async_update_integrations(self) -> None:
-        """Our webhook connection(s); raise a repair issue when deliveries fail."""
         if self.integrations_enabled is False:
             return
         try:
@@ -574,7 +534,6 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
 
     @callback
     def async_start_fast_tick(self, seconds: int) -> None:
-        """Start the revision/live tick (0 = off)."""
         self.async_stop_fast_tick()
         if seconds and seconds > 0:
             self._unsub_fast = async_track_time_interval(
@@ -625,15 +584,12 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
             self.async_update_listeners()
 
     def rest_default_seconds(self) -> float | None:
-        """Rest length for a timer started without seconds: HA's number
-        entity first, then openGym's own `restSec` setting."""
         if self.rest_override:
             return float(self.rest_override)
         return self.data.rest_seconds() if self.data else None
 
     @callback
     def set_rest_timer(self, seconds: int | None) -> None:
-        """Remember a rest timer started (or cancelled with None) from HA."""
         self.rest_timer_seconds = seconds
         self.rest_timer_end = (
             dt_util.utcnow() + timedelta(seconds=seconds) if seconds else None
@@ -642,6 +598,5 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
 
     @callback
     def ingest_event(self, event_type: str, event: dict[str, Any]) -> None:
-        """A signed webhook arrived: the document changed, fetch it (debounced)."""
         if self.data:
             self.hass.async_create_task(self.async_request_refresh())

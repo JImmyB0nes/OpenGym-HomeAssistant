@@ -1,20 +1,3 @@
-"""HACS/hassfest conformity checks for the openGym integration.
-
-These are the structural rules HACS and hassfest actually enforce, run as
-plain unittests (no HA install needed):
-
-- manifest: required keys, semver version, valid enums, real dependencies,
-  https docs/issue tracker, domain == folder
-- hacs.json: valid JSON, name, HA minimum version
-- brand: icon.png + dark_icon.png present, sizes as hassfest's brand_images
-  check demands (hacs/default fails new additions on its warnings)
-- translations: en+de parse, every _attr_translation_key in code exists
-- services.yaml: exactly the services registered in code
-- version coherence: manifest version == card CARD_VERSION == git tag
-
-Run:  python3 -m unittest test_hacs_conform -v
-"""
-
 from __future__ import annotations
 
 import json

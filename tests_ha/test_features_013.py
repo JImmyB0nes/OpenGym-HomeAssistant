@@ -1,4 +1,3 @@
-"""0.13: comparison, trainer view, goals, weekly report, gym presence, LLM tools."""
 from __future__ import annotations
 
 import pytest
@@ -219,7 +218,6 @@ async def test_new_sentences_end_to_end(hass: HomeAssistant, aioclient_mock) -> 
 
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_session_without_fast_tick_and_pruning(hass: HomeAssistant, aioclient_mock) -> None:
-    """Regular refreshes alone keep the session current; losing admin removes the entities."""
     from homeassistant.helpers import entity_registry as er
 
     live = {"on": True, "admin": True}

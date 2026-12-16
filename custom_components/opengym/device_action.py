@@ -1,9 +1,3 @@
-"""Device actions for the openGym integration.
-
-Exposes the `log_weighin` service as a device action so automations can use
-it from the UI without referencing services directly.
-"""
-
 from __future__ import annotations
 
 from typing import Any

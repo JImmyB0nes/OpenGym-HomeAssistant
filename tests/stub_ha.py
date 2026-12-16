@@ -1,10 +1,3 @@
-"""Minimal Home Assistant stubs.
-
-Lets the integration's pure logic (OpenGymState, fatigue model, week math)
-run under plain `python3 -m unittest` without a Home Assistant install —
-the cheap half of CI until pytest-homeassistant is wired up.
-"""
-
 from __future__ import annotations
 
 import importlib.util
@@ -62,7 +55,6 @@ def install() -> None:
 
 
 def load(name: str):
-    """Import `custom_components/opengym/<name>.py` as `opengym.<name>`."""
     path = COMPONENT / f"{name}.py"
     spec = importlib.util.spec_from_file_location(f"opengym.{name}", path)
     mod = importlib.util.module_from_spec(spec)

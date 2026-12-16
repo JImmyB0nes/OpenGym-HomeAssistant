@@ -1,5 +1,3 @@
-"""pytest-homeassistant-custom-component setup for the smoke test in tests_ha/."""
-
 from pathlib import Path
 
 import pytest

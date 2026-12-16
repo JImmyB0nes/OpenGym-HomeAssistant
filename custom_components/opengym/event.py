@@ -1,12 +1,3 @@
-"""Event entities: workout finished, personal record, weigh-in, Coach.
-
-Each openGym event becomes the newest state of an event entity: selectable
-in the automation editor ("Entity → State → event type"), visible in the
-history, with the payload's useful fields as attributes. The entities listen
-to the integration's own bus events, so webhooks and Coach results reach
-them the same way they reach automations.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -68,8 +59,6 @@ async def async_setup_entry(
 
 
 class _OpenGymEvent(EventEntity):
-    """Listens to one or more openGym bus events of this config entry."""
-
     _attr_has_entity_name = True
     _attr_should_poll = False
 
@@ -96,8 +85,6 @@ class _OpenGymEvent(EventEntity):
 
 
 class OpenGymWebhookEvent(_OpenGymEvent):
-    """Workout finished / personal record / weigh-in (from the signed webhook)."""
-
     def __init__(self, coordinator, entry, key, bus_event, event_type, og_type, icon) -> None:
         super().__init__(coordinator, entry, key)
         self._bus_event = bus_event
@@ -117,8 +104,6 @@ class OpenGymWebhookEvent(_OpenGymEvent):
 
 
 class OpenGymCoachEvent(_OpenGymEvent):
-    """Coach results Home Assistant asked for: an answer or a workout debrief."""
-
     _attr_event_types = ["answer", "debrief", "failed"]
     _attr_icon = "mdi:account-tie-voice"
 
@@ -141,8 +126,6 @@ class OpenGymCoachEvent(_OpenGymEvent):
 
 
 class OpenGymSessionEvent(_OpenGymEvent):
-    """A training session started or ended (live presence or the watch)."""
-
     _attr_event_types = ["started", "ended"]
     _attr_icon = "mdi:weight-lifter"
 

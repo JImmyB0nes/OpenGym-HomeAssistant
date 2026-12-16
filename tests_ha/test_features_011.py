@@ -1,4 +1,3 @@
-"""0.11: translated names, logbook, Assist, statistics, number/select, progress WS."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -32,7 +31,6 @@ def _last_put(aioclient_mock) -> dict:
 
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_entity_ids_and_translated_names(hass: HomeAssistant, aioclient_mock) -> None:
-    """Names come from translations; the entity ids stay what README documents."""
     entry = await _setup(hass, aioclient_mock)
     ids = _ids(hass, entry)
     assert ids["muscle_chest"] == "sensor.opengym_chest_idle"
@@ -197,7 +195,6 @@ async def test_statistics_import(recorder_mock, hass: HomeAssistant, aioclient_m
 
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_assist_sentences_end_to_end(hass: HomeAssistant, aioclient_mock) -> None:
-    """The shipped sentences reach the intents through the built-in agent."""
     pytest.importorskip("hassil")
     pytest.importorskip("home_assistant_intents")
     from homeassistant.components import conversation
@@ -240,7 +237,6 @@ async def test_assist_sentences_end_to_end(hass: HomeAssistant, aioclient_mock) 
 
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_readme_entity_ids_exist(hass: HomeAssistant, aioclient_mock) -> None:
-    """Every concrete entity id the README mentions is what a fresh install creates."""
     import re
 
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text("utf-8")
@@ -257,7 +253,6 @@ async def test_readme_entity_ids_exist(hass: HomeAssistant, aioclient_mock) -> N
 
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_review_fixes(hass: HomeAssistant, aioclient_mock, hass_ws_client) -> None:
-    """0.11.1: bugs found before going live."""
     entry = await _setup(hass, aioclient_mock)
     ids = _ids(hass, entry)
     _accept_puts(aioclient_mock)
@@ -284,7 +279,6 @@ async def test_review_fixes(hass: HomeAssistant, aioclient_mock, hass_ws_client)
 
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_weight_sentences_do_not_hijack(hass: HomeAssistant, aioclient_mock) -> None:
-    """Everyday commands must not be taken for a weigh-in."""
     pytest.importorskip("hassil")
     pytest.importorskip("home_assistant_intents")
     from homeassistant.components import conversation
@@ -312,7 +306,6 @@ async def test_weight_sentences_do_not_hijack(hass: HomeAssistant, aioclient_moc
 
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_today_follows_home_assistant_time_zone(hass: HomeAssistant, aioclient_mock, freezer) -> None:
-    """'Today' is Home Assistant's local day, not the container's (often UTC)."""
     from test_smoke import _mock_all, _entry, _state
 
     await hass.config.async_set_time_zone("Europe/Berlin")
@@ -335,7 +328,6 @@ async def test_today_follows_home_assistant_time_zone(hass: HomeAssistant, aiocl
 @pytest.mark.parametrize("expected_lingering_timers", [True])
 @pytest.mark.parametrize("language", ["en", "de"])
 async def test_every_entity_has_a_name(hass: HomeAssistant, aioclient_mock, language) -> None:
-    """A missing translation would leave an entity called just 'openGym'."""
     await hass.config.async_update(language=language)
     entry = await _setup(hass, aioclient_mock)
     reg = er.async_get(hass)

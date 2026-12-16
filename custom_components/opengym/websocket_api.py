@@ -1,11 +1,3 @@
-"""WebSocket commands for the openGym integration.
-
-The bundled muscle card uses these to fetch per-muscle detail data (which is
-too fine-grained for sensor attributes) and to check that the served card
-version matches the backend — the version check surfaces stale browser caches
-after a HACS update instead of silently running an old card.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -26,17 +18,12 @@ ERR_NOT_READY = "not_ready"
 
 @callback
 def async_setup_ws(hass: HomeAssistant) -> None:
-    """Register the openGym WebSocket commands (idempotent)."""
-    if any(
-        key == f"{DOMAIN}_detail"
-        for key in getattr(hass, "_opengym_ws_registered", set()) or set()
-    ):
+    if hass.data.get(f"{DOMAIN}_ws_registered"):
         return
     websocket_api.async_register_command(hass, ws_detail)
     websocket_api.async_register_command(hass, ws_version)
     websocket_api.async_register_command(hass, ws_progress)
-    hass.data.setdefault("_opengym_ws_registered", set()).add(f"{DOMAIN}_detail")
-    hass.data["_opengym_ws_registered"].add(f"{DOMAIN}_version")
+    hass.data[f"{DOMAIN}_ws_registered"] = True
 
 
 @websocket_api.websocket_command(
@@ -51,12 +38,6 @@ def async_setup_ws(hass: HomeAssistant) -> None:
 def ws_detail(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Return the muscle detail for one muscle.
-
-    With several openGym profiles the card passes `entry_id` (from the
-    sensor's attributes) or its `entity_id`; without either the first
-    entry answers, as before.
-    """
     from .coordinator import OpenGymDataCoordinator
 
     entry = _resolve_entry(hass, msg.get("entry_id"), msg.get("entity_id"))
@@ -78,7 +59,6 @@ def ws_detail(
 
 
 def _resolve_entry(hass: HomeAssistant, entry_id: str | None, entity_id: str | None):
-    """Config entry by id, else by the entity it owns, else the first loaded one."""
     if not entry_id and entity_id:
         from homeassistant.helpers import entity_registry as er
 
@@ -110,7 +90,6 @@ def _resolve_entry(hass: HomeAssistant, entry_id: str | None, entity_id: str | N
 def ws_progress(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """1RM history per exercise, weight vs. goal and the PR timeline (progress card)."""
     entry = _resolve_entry(hass, msg.get("entry_id"), msg.get("entity_id"))
     coordinator = getattr(getattr(entry, "runtime_data", None), "coordinator", None)
     if entry is None or coordinator is None:
@@ -130,5 +109,4 @@ def ws_progress(
 def ws_version(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Report the installed integration version (card cache check)."""
     connection.send_result(msg["id"], {"version": INTEGRATION_VERSION})
