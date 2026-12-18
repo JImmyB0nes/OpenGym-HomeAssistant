@@ -24,6 +24,13 @@
         "data": {
           "code": "Pairing code"
         }
+      },
+      "reconfigure": {
+        "title": "Change the openGym address",
+        "description": "Enter the new address of your openGym instance, e.g. http://192.168.1.50:8080. The pairing stays the same.",
+        "data": {
+          "url": "URL"
+        }
       }
     },
     "error": {
@@ -33,7 +40,8 @@
     },
     "abort": {
       "already_configured": "This instance is already configured.",
-      "reauth_successful": "New token obtained successfully."
+      "reauth_successful": "New token obtained successfully.",
+      "reconfigure_successful": "The openGym address was updated."
     }
   },
   "options": {
@@ -45,14 +53,17 @@
           "max_heart_rate": "Max heart rate (bpm, for HR zones)",
           "assist_sentences": "Voice commands (Assist)",
           "import_statistics": "Import history into long-term statistics",
-          "coach_auto_debrief": "Coach: debrief every new workout"
+          "coach_auto_debrief": "Coach: debrief every new workout",
+          "secret": "Webhook signing secret (leave empty to keep the current one)",
+          "remove_secret": "Remove the stored signing secret"
         },
         "data_description": {
           "rev_interval": "Checks openGym's revision (a few bytes) and live data; the full document is only fetched when something changed.",
           "max_heart_rate": "Zones 1-5 = 50/60/70/80/90 % of this value.",
           "assist_sentences": "Installs German and English sentences into config/custom_sentences/ (e.g. \"When is my next workout?\", \"Log 80.4 kilos\"). Turning it off removes them again.",
           "import_statistics": "Body weight, volume per training day and the estimated 1RM of your most-trained exercises, back to your first workout – for statistics graphs and the energy-style history.",
-          "coach_auto_debrief": "Right after a new workout the Coach reads it; the debrief appears in the logbook, as an event and in openGym. Uses the Coach's daily budget."
+          "coach_auto_debrief": "Right after a new workout the Coach reads it; the debrief appears in the logbook, as an event and in openGym. Uses the Coach's daily budget.",
+          "secret": "Paste the signing secret from openGym (Settings → Integrations → Webhooks). Once set, deliveries are checked for a valid signature."
         }
       }
     }

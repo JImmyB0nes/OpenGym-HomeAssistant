@@ -27,6 +27,7 @@ JSMODULES: Final[list[dict[str, str]]] = [
 CONF_URL = "url"
 CONF_TOKEN = "token"
 CONF_SECRET = "secret"
+CONF_REMOVE_SECRET = "remove_secret"
 CONF_NAME = "name"
 CONF_WEBHOOK_ID = "webhook_id"
 CONF_POLL_INTERVAL = "poll_interval"

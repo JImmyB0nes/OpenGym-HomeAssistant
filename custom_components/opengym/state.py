@@ -56,9 +56,75 @@ def _day(value: str | None) -> date | None:
         return None
 
 
+def _dicts(value: Any) -> list[dict[str, Any]]:
+    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+
+
+def _clean_sets(value: Any) -> list[dict[str, Any]]:
+    out = []
+    for s in _dicts(value):
+        sides = s.get("sides")
+        if sides is not None and not isinstance(sides, dict):
+            s = {**s, "sides": {}}
+        elif isinstance(sides, dict) and any(
+            v is not None and not isinstance(v, dict) for v in sides.values()
+        ):
+            s = {**s, "sides": {k: v for k, v in sides.items() if isinstance(v, dict)}}
+        out.append(s)
+    return out
+
+
+def _clean_entries(value: Any) -> list[dict[str, Any]]:
+    return [{**e, "sets": _clean_sets(e.get("sets"))} for e in _dicts(value)]
+
+
+def _clean_workout(w: dict[str, Any]) -> dict[str, Any]:
+    out = {**w, "entries": _clean_entries(w.get("entries"))}
+    if not isinstance(out.get("d"), str):
+        out["d"] = ""
+    vol = out.get("vol")
+    if vol is not None and (isinstance(vol, bool) or not isinstance(vol, (int, float))):
+        out["vol"] = 0
+    if out.get("prs") is not None and not isinstance(out.get("prs"), list):
+        out["prs"] = []
+    return out
+
+
+def _clean_state(state: Any) -> dict[str, Any]:
+    if not isinstance(state, dict):
+        return {}
+    raw = dict(state)
+    raw["workouts"] = [_clean_workout(w) for w in _dicts(raw.get("workouts"))]
+    raw["bodyweight"] = [
+        b for b in _dicts(raw.get("bodyweight")) if isinstance(b.get("d") or "", str)
+    ]
+    routines = []
+    for r in _dicts(raw.get("routines")):
+        if "ex" in r and not isinstance(r.get("ex"), list):
+            r = {**r, "ex": []}
+        routines.append(r)
+    raw["routines"] = routines
+    week: dict[int, Any] = {}
+    if isinstance(raw.get("week"), dict):
+        for k, v in raw["week"].items():
+            try:
+                week[int(k)] = v
+            except (TypeError, ValueError):
+                continue
+    raw["week"] = week
+    for key in ("dayPlan", "settings", "exWeights", "muscleTargets"):
+        if key in raw and not isinstance(raw[key], dict):
+            raw[key] = {}
+    if "customEx" in raw and not isinstance(raw["customEx"], list):
+        raw["customEx"] = []
+    if not isinstance(raw.get("unit", "kg"), str):
+        raw["unit"] = "kg"
+    return raw
+
+
 class OpenGymState:
     def __init__(self, state: dict[str, Any] | None) -> None:
-        self.raw = state or {}
+        self.raw = _clean_state(state)
         self.unit: str = self.raw.get("unit", "kg")
         self.workouts: list[dict[str, Any]] = sorted(
             self.raw.get("workouts") or [], key=lambda w: w.get("d") or ""
@@ -69,10 +135,8 @@ class OpenGymState:
         self.routines: dict[str, dict[str, Any]] = {
             str(r["id"]): r for r in (self.raw.get("routines") or []) if isinstance(r, dict) and "id" in r
         }
-        self.week: dict[int, str] = {
-            int(k): v for k, v in (self.raw.get("week") or {}).items()
-        }
-        self.day_plan: dict[str, str] = self.raw.get("dayPlan") or {}
+        self.week: dict[int, Any] = self.raw.get("week") or {}
+        self.day_plan: dict[str, Any] = self.raw.get("dayPlan") or {}
         self.lang: str = "en"
         self.clock: Any = None
 
@@ -482,7 +546,8 @@ class OpenGymState:
             info = self._info(ex.get("id"), ex)
             if not info:
                 continue
-            sets = float(ex.get("sets") or 0)
+            raw_sets = ex.get("sets")
+            sets = float(raw_sets) if isinstance(raw_sets, (int, float)) and not isinstance(raw_sets, bool) else 0.0
             if sets <= 0:
                 continue
             for muscle, weight in self._entry_muscles(info).items():
@@ -589,7 +654,8 @@ class OpenGymState:
         targets = self.muscle_targets()
         exercises: dict[str, float] = {}
         best = 0.0
-        for workout in self.workouts:
+        monday = self.week_start(today)
+        for workout in self.workouts_between(monday, monday + timedelta(days=6)):
             for entry in workout.get("entries") or []:
                 info = self._info(entry.get("id"), entry)
                 if not info:

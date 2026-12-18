@@ -35,7 +35,7 @@ from .const import (
     WATCH_SESSION_WINDOW,
 )
 from .statistics import async_import_statistics
-from .state import _MUSCLE_MAP, OpenGymState, _day  # noqa: F401
+from .state import OpenGymState, _day
 
 __all__ = ["OpenGymDataCoordinator", "OpenGymState"]
 
@@ -87,6 +87,7 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
         self.weekly_goal_override: int | None = None
         self.session: dict[str, Any] | None = None
         self._session_known = False
+        self._session_minute: int | None = None
         self._known_workouts: set[str] | None = None
         self.integrations_enabled: bool | None = None
         self.connections: list[dict[str, Any]] = []
@@ -188,6 +189,8 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
             return
         try:
             users = await self.client.admin_users()
+        except OpenGymUnauthorizedError:
+            raise
         except OpenGymError:
             return
         if users is None:
@@ -327,6 +330,8 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
             self.coach_enabled = False
             self.coach = None
             return
+        except OpenGymUnauthorizedError:
+            raise
         except OpenGymError as err:
             _LOGGER.debug("openGym: coach status failed: %s", err)
             return
@@ -491,6 +496,8 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
         except OpenGymFeatureOffError:
             self.watch_supported = False
             self.watch_links, self.watch_queue, self.watch_hr = [], None, None
+        except OpenGymUnauthorizedError:
+            raise
         except OpenGymError as err:
             _LOGGER.debug("openGym: watch read failed: %s", err)
         return before != (self.watch_hr, len(self.watch_links))
@@ -548,6 +555,13 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
             self._unsub_fast = None
 
     async def _async_fast_tick(self, _now: Any = None) -> None:
+        try:
+            await self._async_fast_tick_inner()
+        except OpenGymUnauthorizedError:
+            _LOGGER.debug("openGym: session invalid during the fast check, starting re-login")
+            self.entry.async_start_reauth(self.hass)
+
+    async def _async_fast_tick_inner(self) -> None:
         if self.data is None or not self.last_update_success:
             return
         if self.rev_supported:
@@ -555,6 +569,8 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
                 rev = await self.client.get_rev()
             except OpenGymFeatureOffError:
                 self.rev_supported = False
+            except OpenGymUnauthorizedError:
+                raise
             except OpenGymError as err:
                 _LOGGER.debug("openGym: rev check failed: %s", err)
                 return
@@ -579,9 +595,22 @@ class OpenGymDataCoordinator(DataUpdateCoordinator[OpenGymState]):
             changed = True
         before = self.session
         self._update_session()
-        changed |= before != self.session or self.session is not None
+        changed |= before != self.session
+        if self.session is not None:
+            minute = self._session_minutes()
+            changed |= minute != self._session_minute
+            self._session_minute = minute
+        else:
+            self._session_minute = None
         if changed:
             self.async_update_listeners()
+
+    def _session_minutes(self) -> int:
+        session = self.session or {}
+        started = session.get("started_at")
+        if not isinstance(started, datetime):
+            return 0
+        return max(0, int((dt_util.utcnow() - started).total_seconds() // 60))
 
     def rest_default_seconds(self) -> float | None:
         if self.rest_override:

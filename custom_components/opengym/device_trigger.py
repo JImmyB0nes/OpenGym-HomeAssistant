@@ -34,7 +34,9 @@ def _entry_from_device(hass: HomeAssistant, device_id: str):
     for domain, identifier in device.identifiers:
         if domain == DOMAIN:
             for entry in hass.config_entries.async_entries(DOMAIN):
-                if entry.entry_id == identifier:
+                if entry.entry_id == identifier or str(identifier).startswith(
+                    f"{entry.entry_id}_member_"
+                ):
                     return entry
     return None
 
