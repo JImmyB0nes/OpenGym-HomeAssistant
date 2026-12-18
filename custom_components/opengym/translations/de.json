@@ -24,6 +24,13 @@
         "data": {
           "code": "Pairing-Code"
         }
+      },
+      "reconfigure": {
+        "title": "openGym-Adresse ändern",
+        "description": "Gib die neue Adresse deiner openGym-Instanz ein, z. B. http://192.168.1.50:8080. Die Kopplung bleibt bestehen.",
+        "data": {
+          "url": "URL"
+        }
       }
     },
     "error": {
@@ -33,7 +40,8 @@
     },
     "abort": {
       "already_configured": "Diese Instanz ist bereits eingerichtet.",
-      "reauth_successful": "Neuer Token erfolgreich geholt."
+      "reauth_successful": "Neuer Token erfolgreich geholt.",
+      "reconfigure_successful": "Die openGym-Adresse wurde aktualisiert."
     }
   },
   "options": {
@@ -45,14 +53,17 @@
           "max_heart_rate": "Maximale Herzfrequenz (bpm, für HF-Zonen)",
           "assist_sentences": "Sprachbefehle (Assist)",
           "import_statistics": "Verlauf in die Langzeitstatistik übernehmen",
-          "coach_auto_debrief": "Coach: jedes neue Workout auswerten"
+          "coach_auto_debrief": "Coach: jedes neue Workout auswerten",
+          "secret": "Webhook-Signierungs-Secret (leer lassen, um das aktuelle zu behalten)",
+          "remove_secret": "Gespeichertes Signierungs-Secret entfernen"
         },
         "data_description": {
           "rev_interval": "Prüft openGyms Revision (wenige Bytes) und Live-Daten; das ganze Dokument wird nur bei Änderungen geladen.",
           "max_heart_rate": "Zonen 1–5 = 50/60/70/80/90 % dieses Werts.",
           "assist_sentences": "Legt deutsche und englische Sätze in config/custom_sentences/ an (z. B. „Wann ist mein nächstes Training?“, „Trag 80,4 Kilo ein“). Ausschalten entfernt sie wieder.",
           "import_statistics": "Körpergewicht, Volumen pro Trainingstag und geschätztes 1RM deiner meistgemachten Übungen – rückwirkend bis zum ersten Training, für Statistik-Diagramme.",
-          "coach_auto_debrief": "Direkt nach einem neuen Workout liest der Coach es; die Auswertung erscheint im Logbuch, als Ereignis und in openGym. Verbraucht das Tageskontingent des Coaches."
+          "coach_auto_debrief": "Direkt nach einem neuen Workout liest der Coach es; die Auswertung erscheint im Logbuch, als Ereignis und in openGym. Verbraucht das Tageskontingent des Coaches.",
+          "secret": "Das Signierungs-Secret aus openGym (Einstellungen → Integrationen → Webhooks) einfügen. Ist es gesetzt, werden Zustellungen auf eine gültige Signatur geprüft."
         }
       }
     }

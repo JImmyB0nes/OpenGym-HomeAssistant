@@ -8,6 +8,7 @@ import stub_ha
 coord = stub_ha.setup()
 OpenGymState = coord.OpenGymState
 logic = coord.logic
+state_mod = stub_ha.load("state")
 
 TODAY = date(2026, 11, 14)
 MONDAY = TODAY - timedelta(days=TODAY.weekday())
@@ -88,7 +89,7 @@ class CatalogueMuscles(unittest.TestCase):
         self.assertEqual(ws["lower-back"], 0.5)
 
     def test_catalogue_size(self):
-        self.assertGreater(len(coord._MUSCLE_MAP), 5000)
+        self.assertGreater(len(state_mod._MUSCLE_MAP), 5000)
 
     def test_custom_weights(self):
         self.assertEqual(logic.custom_muscle_weights({"tg": "lats", "sm": ["biceps"]}),

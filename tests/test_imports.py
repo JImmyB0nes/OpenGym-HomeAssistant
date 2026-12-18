@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import enum
-import importlib
 import sys
 import types
 import unittest
@@ -27,7 +26,8 @@ class TestImports(unittest.TestCase):
                       if k.startswith(("homeassistant", "aiohttp", "voluptuous"))}
         stub_ha.setup()
         try:
-            import voluptuous  # noqa: F401
+            import voluptuous as _voluptuous
+            del _voluptuous
         except ImportError:
             vol = types.ModuleType("voluptuous")
             vol.Schema = lambda *a, **k: None

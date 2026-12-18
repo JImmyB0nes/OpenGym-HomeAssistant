@@ -13,6 +13,19 @@ def _mask(value: str | None) -> str | None:
     return f"…{value[-4:]}" if value else value
 
 
+def _scrub(value: Any, secrets: list[str]) -> Any:
+    if isinstance(value, str):
+        for secret in secrets:
+            if secret and secret in value:
+                value = value.replace(secret, _mask(secret) or "")
+        return value
+    if isinstance(value, dict):
+        return {k: _scrub(v, secrets) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_scrub(v, secrets) for v in value]
+    return value
+
+
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> dict[str, Any]:
@@ -95,4 +108,8 @@ async def async_get_config_entry_diagnostics(
             "last_workout": state.workouts[-1].get("d") if state.workouts else None,
         }
 
-    return diag
+    secrets = [
+        str(v) for v in (entry.data.get(CONF_WEBHOOK_ID), entry.data.get(CONF_TOKEN), entry.data.get(CONF_SECRET))
+        if isinstance(v, str) and len(v) >= 8
+    ]
+    return _scrub(diag, secrets)

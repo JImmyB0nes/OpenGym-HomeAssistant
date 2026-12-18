@@ -189,3 +189,93 @@ class HistoryDigest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DetailWeeklyExercises(unittest.TestCase):
+    def test_exercises_only_count_the_current_week(self):
+        state = OpenGymState({
+            "workouts": [
+                {"d": (MONDAY - timedelta(days=30)).isoformat(), "entries": [
+                    {"id": "0025", "sets": [{"w": 50, "r": 10, "done": True}] * 4}]},
+                {"d": (MONDAY + timedelta(days=1)).isoformat(), "entries": [
+                    {"id": "0025", "sets": [{"w": 50, "r": 10, "done": True}] * 3}]},
+                {"d": (MONDAY + timedelta(days=9)).isoformat(), "entries": [
+                    {"id": "0025", "sets": [{"w": 50, "r": 10, "done": True}] * 5}]},
+            ],
+        })
+        detail = state.muscle_detail("chest", SUNDAY)
+        self.assertEqual(detail["week_sets"], 3.0)
+        self.assertEqual(detail["exercises"], {"Barbell Bench Press": 3.0})
+        previous = state.muscle_detail("chest", SUNDAY - timedelta(days=7))
+        self.assertEqual(previous["exercises"], {})
+
+
+class MalformedState(unittest.TestCase):
+    CASES = {
+        "workouts dict": {"workouts": {"a": 1}},
+        "workout not dict": {"workouts": ["x"]},
+        "week bad key": {"week": {"mon": "r1"}},
+        "routines dict": {"routines": {"r": 1}},
+        "bodyweight str entries": {"bodyweight": ["x"]},
+        "entries not list": {"workouts": [{"d": "2026-12-01", "entries": {"a": 1}}]},
+        "sets not list": {"workouts": [{"d": "2026-12-01", "entries": [{"id": "0025", "sets": 3}]}]},
+        "dayPlan list": {"dayPlan": ["x"]},
+        "mixed": {
+            "workouts": [{"d": 5, "vol": "x", "prs": 3, "entries": ["a", {"id": "0025", "sets": [1, {"done": True, "sides": []}]}]}],
+            "settings": [], "customEx": {}, "exWeights": [], "muscleTargets": 1, "unit": 5,
+            "routines": [{"id": "a", "ex": 5}], "week": {"1": "a"}, "bodyweight": [{"d": 7, "w": 80}],
+        },
+        "state list": [],
+    }
+
+    def test_malformed_documents_do_not_raise(self):
+        for name, doc in self.CASES.items():
+            with self.subTest(name):
+                state = OpenGymState(doc)
+                state.week_count(SUNDAY)
+                state.week_volume(SUNDAY)
+                state.routine_for(SUNDAY)
+                state.week_sets(SUNDAY)
+                state.last_weighin()
+                state.muscle_detail("chest", SUNDAY)
+                state.day_view(SUNDAY)
+                state.fatigue(SUNDAY)
+                state.best_1rm()
+                state.pr_map()
+                state.weekly_report(SUNDAY)
+                state.progress(SUNDAY)
+                state.recommendation(SUNDAY)
+                state.next_workout(SUNDAY)
+                state.muscle_days(SUNDAY)
+                state.week_history(SUNDAY)
+                state.planned_week(SUNDAY)
+                state.history_digest()
+                state.custom_ex_count()
+                state.muscle_targets()
+                state.last_workout_hr()
+                state.weight_trend()
+                state.pr_timeline()
+                state.daily_volume()
+                state.daily_weights()
+                state.week_streak(SUNDAY)
+                state.planned_muscles(SUNDAY)
+                state.muscle_trends(SUNDAY)
+                state.muscle_last_days(SUNDAY)
+
+    def test_valid_entries_survive_next_to_broken_ones(self):
+        state = OpenGymState({
+            "workouts": [
+                "broken",
+                {"d": MONDAY.isoformat(), "vol": 100, "entries": [
+                    "broken", {"id": "1010", "sets": [{"w": 100, "r": 5, "done": True}] * 2, }]},
+            ],
+            "bodyweight": ["broken", {"d": MONDAY.isoformat(), "w": 80}],
+        })
+        self.assertEqual(state.week_count(SUNDAY), 1)
+        self.assertEqual(state.week_sets(SUNDAY)["gluteal"], 2.0)
+        self.assertEqual(state.last_weighin()["w"], 80)
+
+    def test_original_document_is_not_modified(self):
+        doc = {"workouts": [{"d": "2026-12-01", "entries": {"a": 1}}], "week": {"mon": "r"}}
+        OpenGymState(doc)
+        self.assertEqual(doc, {"workouts": [{"d": "2026-12-01", "entries": {"a": 1}}], "week": {"mon": "r"}})

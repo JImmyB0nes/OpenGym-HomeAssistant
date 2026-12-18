@@ -37,6 +37,7 @@ from .const import (
     CONF_NAME,
     CONF_POLL_INTERVAL,
     CONF_REV_INTERVAL,
+    CONF_REMOVE_SECRET,
     CONF_SECRET,
     CONF_TOKEN,
     CONF_WEBHOOK_ID,
@@ -70,6 +71,13 @@ class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
     def _reauth_entry(self) -> ConfigEntry:
         if hasattr(self, "_get_reauth_entry"):
             return self._get_reauth_entry()  # type: ignore[no-any-return]
+        return self.hass.config_entries.async_get_entry(
+            self.context["entry_id"]
+        )
+
+    def _reconfigure_entry(self) -> ConfigEntry:
+        if hasattr(self, "_get_reconfigure_entry"):
+            return self._get_reconfigure_entry()  # type: ignore[no-any-return]
         return self.hass.config_entries.async_get_entry(
             self.context["entry_id"]
         )
@@ -211,6 +219,34 @@ class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        entry = self._reconfigure_entry()
+        errors: dict[str, str] = {}
+        url = entry.data[CONF_URL]
+        if user_input is not None:
+            url = user_input[CONF_URL].strip().rstrip("/")
+            client = OpenGymApiClient(self.hass, url)
+            try:
+                await client.check_connection()
+            except OpenGymError as err:
+                _LOGGER.warning("openGym: %s not reachable: %s", url, err)
+                errors["base"] = "cannot_connect"
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("openGym: unexpected error checking %s", url)
+                errors["base"] = "unknown"
+            else:
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_URL: url}
+                )
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema({vol.Required(CONF_URL, default=url): cv.string}),
+            errors=errors,
+        )
+
+
 class OpenGymOptionsFlow(OptionsFlow):
     def __init__(self, config_entry: ConfigEntry) -> None:
         self._entry = config_entry
@@ -222,7 +258,21 @@ class OpenGymOptionsFlow(OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            options = dict(user_input)
+            secret = str(options.pop(CONF_SECRET, "") or "").strip()
+            remove_secret = bool(options.pop(CONF_REMOVE_SECRET, False))
+            current = self.entry.data.get(CONF_SECRET) or ""
+            new_secret = "" if remove_secret else (secret or current)
+            secret_changed = new_secret != current
+            if secret_changed:
+                self.hass.config_entries.async_update_entry(
+                    self.entry, data={**self.entry.data, CONF_SECRET: new_secret}
+                )
+            if secret_changed and options == dict(self.entry.options):
+                self.hass.async_create_task(
+                    self.hass.config_entries.async_reload(self.entry.entry_id)
+                )
+            return self.async_create_entry(title="", data=options)
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
@@ -274,6 +324,8 @@ class OpenGymOptionsFlow(OptionsFlow):
                             CONF_COACH_AUTO_DEBRIEF, DEFAULT_COACH_AUTO_DEBRIEF
                         ),
                     ): BooleanSelector(),
+                    vol.Optional(CONF_SECRET, default=""): cv.string,
+                    vol.Optional(CONF_REMOVE_SECRET, default=False): BooleanSelector(),
                     vol.Optional(
                         CONF_IMPORT_STATISTICS,
                         default=self.entry.options.get(

@@ -8,7 +8,6 @@ import time
 import pytest
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMockResponse
 
 from test_smoke import H, URL, WEBHOOK_ID, _entry, _mock_all, _setup
 

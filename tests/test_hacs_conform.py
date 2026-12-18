@@ -6,7 +6,6 @@ import subprocess
 import unittest
 from pathlib import Path
 
-import stub_ha
 
 ROOT = Path(__file__).resolve().parents[1]
 COMP = ROOT / "custom_components" / "opengym"
