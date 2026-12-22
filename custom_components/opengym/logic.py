@@ -25,14 +25,22 @@ def _routines(state: dict[str, Any]) -> dict[str, dict[str, Any]]:
     }
 
 
+def _week_entry(state: dict[str, Any], day: date) -> Any:
+    week = state.get("week")
+    if not isinstance(week, dict):
+        return None
+    key = (day.weekday() + 1) % 7
+    rid = week.get(str(key), week.get(key))
+    if isinstance(rid, list):
+        return rid[0] if rid else None
+    return rid
+
+
 def planned_routine_id(state: dict[str, Any], day: date) -> str | None:
     plan = state.get("dayPlan") or {}
     rid = plan.get(day.isoformat()) if isinstance(plan, dict) else None
     if rid is None:
-        week = state.get("week") or {}
-        rid = week.get(str((day.weekday() + 1) % 7)) if isinstance(week, dict) else None
-        if isinstance(rid, list):
-            rid = rid[0] if rid else None
+        rid = _week_entry(state, day)
     if not rid or rid == "rest":
         return None
     return str(rid) if str(rid) in _routines(state) else None
@@ -53,10 +61,7 @@ def clear_day_override(state: dict[str, Any], day: date) -> dict[str, Any]:
 
 
 def weekly_routine_id(state: dict[str, Any], day: date) -> str | None:
-    week = state.get("week") or {}
-    rid = week.get(str((day.weekday() + 1) % 7)) if isinstance(week, dict) else None
-    if isinstance(rid, list):
-        rid = rid[0] if rid else None
+    rid = _week_entry(state, day)
     if not rid or rid == "rest":
         return None
     return str(rid) if str(rid) in _routines(state) else None

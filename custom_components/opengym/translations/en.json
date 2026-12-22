@@ -41,7 +41,8 @@
     "abort": {
       "already_configured": "This instance is already configured.",
       "reauth_successful": "New token obtained successfully.",
-      "reconfigure_successful": "The openGym address was updated."
+      "reconfigure_successful": "The openGym address was updated.",
+      "wrong_account": "This code belongs to a different openGym profile. Use a pairing code from the profile that was paired originally, or add the other profile as its own integration."
     }
   },
   "options": {

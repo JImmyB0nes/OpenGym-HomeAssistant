@@ -57,6 +57,7 @@ class RestDurationNumber(CoordinatorEntity[OpenGymDataCoordinator], RestoreNumbe
             and last_state.attributes.get("source") == "home_assistant"
         ):
             self.coordinator.rest_override = int(last.native_value)
+            self.coordinator.async_update_listeners()
 
     @property
     def extra_state_attributes(self) -> dict[str, str]:
@@ -82,7 +83,6 @@ class GoalWeightNumber(CoordinatorEntity[OpenGymDataCoordinator], NumberEntity):
     _attr_icon = "mdi:flag-checkered"
     _attr_device_class = NumberDeviceClass.WEIGHT
     _attr_native_min_value = 0
-    _attr_native_max_value = 400
     _attr_native_step = 0.1
     _attr_mode = NumberMode.BOX
     _attr_entity_category = EntityCategory.CONFIG
@@ -97,6 +97,10 @@ class GoalWeightNumber(CoordinatorEntity[OpenGymDataCoordinator], NumberEntity):
     @property
     def available(self) -> bool:
         return self.coordinator.last_update_success and self.coordinator.data is not None
+
+    @property
+    def native_max_value(self) -> float:
+        return 880 if self.native_unit_of_measurement == UnitOfMass.POUNDS else 400
 
     @property
     def native_unit_of_measurement(self) -> str:
@@ -149,6 +153,7 @@ class WeeklyGoalNumber(CoordinatorEntity[OpenGymDataCoordinator], RestoreNumber)
             and last_state.attributes.get("source") == "home_assistant"
         ):
             self.coordinator.weekly_goal_override = int(last.native_value)
+            self.coordinator.async_update_listeners()
 
     @property
     def available(self) -> bool:

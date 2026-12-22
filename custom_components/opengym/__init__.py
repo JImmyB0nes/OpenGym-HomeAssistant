@@ -328,7 +328,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             ) from err
         except OpenGymError as err:
             raise coach_error(err) from err
-        result = await coordinator.async_wait_coach(job_id, call.data.get("wait", COACH_WAIT_DEFAULT))
+        try:
+            result = await coordinator.async_wait_coach(
+                job_id, call.data.get("wait", COACH_WAIT_DEFAULT)
+            )
+        except OpenGymError as err:
+            raise coach_error(err) from err
         if result is None:
             if call.data.get("notify"):
                 coordinator.coach_notify_when_done(job_id)

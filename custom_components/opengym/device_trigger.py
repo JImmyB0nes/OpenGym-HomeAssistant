@@ -4,7 +4,10 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.components.device_automation import DEVICE_TRIGGER_BASE_SCHEMA
+from homeassistant.components.device_automation import (
+    DEVICE_TRIGGER_BASE_SCHEMA,
+    InvalidDeviceAutomationConfig,
+)
 from homeassistant.const import CONF_DEVICE_ID, CONF_DOMAIN, CONF_PLATFORM, CONF_TYPE
 from homeassistant.core import CALLBACK_TYPE, HassJob, HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv, device_registry as dr
@@ -34,9 +37,7 @@ def _entry_from_device(hass: HomeAssistant, device_id: str):
     for domain, identifier in device.identifiers:
         if domain == DOMAIN:
             for entry in hass.config_entries.async_entries(DOMAIN):
-                if entry.entry_id == identifier or str(identifier).startswith(
-                    f"{entry.entry_id}_member_"
-                ):
+                if entry.entry_id == identifier:
                     return entry
     return None
 
@@ -75,12 +76,16 @@ async def async_attach_trigger(
 ) -> CALLBACK_TYPE:
     event_name = TRIGGER_TYPES[config[CONF_TYPE]]
     entry = _entry_from_device(hass, config[CONF_DEVICE_ID])
+    if entry is None:
+        raise InvalidDeviceAutomationConfig(
+            f"device {config[CONF_DEVICE_ID]} is not an openGym profile"
+        )
     only_real = not config.get("test", False)
     job = HassJob(action)
 
     @callback
     def _handle(event) -> None:
-        if entry is not None and event.data.get("entry_id") != entry.entry_id:
+        if event.data.get("entry_id") != entry.entry_id:
             return
         if only_real and event.data.get("test"):
             return

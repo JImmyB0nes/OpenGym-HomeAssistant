@@ -60,6 +60,10 @@ def _pair_error(err: OpenGymError) -> str:
     return "invalid_code"
 
 
+def _unique_id(user_id: str) -> str:
+    return hashlib.sha256(user_id.encode()).hexdigest()[:32]
+
+
 class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
@@ -81,6 +85,14 @@ class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.hass.config_entries.async_get_entry(
             self.context["entry_id"]
         )
+
+    async def _async_user_id(self, token: str) -> str:
+        try:
+            me = await OpenGymApiClient(self.hass, self._url, token).me()
+        except OpenGymError:
+            return ""
+        user = me.get("user")
+        return str(user.get("id") or "") if isinstance(user, dict) else ""
 
     @staticmethod
     def async_get_options_flow(
@@ -110,6 +122,9 @@ class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
                     description_placeholders={"url": self._url},
                 )
             entry = self._reauth_entry()
+            user_id = await self._async_user_id(token)
+            if user_id and len(entry.unique_id or "") == 32 and _unique_id(user_id) != entry.unique_id:
+                return self.async_abort(reason="wrong_account")
             return self.async_update_reload_and_abort(
                 entry,
                 data={**entry.data, CONF_TOKEN: token},
@@ -161,15 +176,9 @@ class OpenGymConfigFlow(ConfigFlow, domain=DOMAIN):
                 _LOGGER.exception("openGym: unexpected error while pairing")
                 errors["base"] = "unknown"
             else:
-                try:
-                    me = await OpenGymApiClient(self.hass, self._url, self._token).me()
-                    user_id = str((me.get("user") or {}).get("id") or "")
-                except OpenGymError:
-                    user_id = ""
+                user_id = await self._async_user_id(self._token)
                 if user_id:
-                    await self.async_set_unique_id(
-                        hashlib.sha256(user_id.encode()).hexdigest()[:32]
-                    )
+                    await self.async_set_unique_id(_unique_id(user_id))
                 else:
                     await self.async_set_unique_id(secrets.token_hex(8))
                 self._abort_if_unique_id_configured()
@@ -265,9 +274,10 @@ class OpenGymOptionsFlow(OptionsFlow):
             new_secret = "" if remove_secret else (secret or current)
             secret_changed = new_secret != current
             if secret_changed:
-                self.hass.config_entries.async_update_entry(
-                    self.entry, data={**self.entry.data, CONF_SECRET: new_secret}
-                )
+                data = {**self.entry.data, CONF_SECRET: new_secret}
+                if new_secret:
+                    data[CONF_AUTO_WEBHOOK] = False
+                self.hass.config_entries.async_update_entry(self.entry, data=data)
             if secret_changed and options == dict(self.entry.options):
                 self.hass.async_create_task(
                     self.hass.config_entries.async_reload(self.entry.entry_id)

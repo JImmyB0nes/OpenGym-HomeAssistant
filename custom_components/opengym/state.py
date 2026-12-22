@@ -90,18 +90,30 @@ def _clean_workout(w: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _clean_exercise(ex: dict[str, Any]) -> dict[str, Any]:
+    sets = ex.get("sets")
+    if sets is None or _is_number(sets):
+        return ex
+    return {**ex, "sets": int(sets) if isinstance(sets, str) and sets.strip().isdecimal() else None}
+
+
 def _clean_state(state: Any) -> dict[str, Any]:
     if not isinstance(state, dict):
         return {}
     raw = dict(state)
     raw["workouts"] = [_clean_workout(w) for w in _dicts(raw.get("workouts"))]
     raw["bodyweight"] = [
-        b for b in _dicts(raw.get("bodyweight")) if isinstance(b.get("d") or "", str)
+        b for b in _dicts(raw.get("bodyweight"))
+        if isinstance(b.get("d") or "", str) and _is_number(b.get("w"))
     ]
     routines = []
     for r in _dicts(raw.get("routines")):
-        if "ex" in r and not isinstance(r.get("ex"), list):
-            r = {**r, "ex": []}
+        if "ex" in r:
+            r = {**r, "ex": [_clean_exercise(ex) for ex in _dicts(r["ex"])]}
         routines.append(r)
     raw["routines"] = routines
     week: dict[int, Any] = {}
@@ -115,8 +127,8 @@ def _clean_state(state: Any) -> dict[str, Any]:
     for key in ("dayPlan", "settings", "exWeights", "muscleTargets"):
         if key in raw and not isinstance(raw[key], dict):
             raw[key] = {}
-    if "customEx" in raw and not isinstance(raw["customEx"], list):
-        raw["customEx"] = []
+    if "customEx" in raw:
+        raw["customEx"] = _dicts(raw["customEx"])
     if not isinstance(raw.get("unit", "kg"), str):
         raw["unit"] = "kg"
     return raw

@@ -146,7 +146,7 @@ class LogWeightHandler(_OpenGymHandler):
         spoken = (slots.get("unit") or {}).get("value") or unit
         if weight is not None:
             weight = logic.convert_weight(weight, spoken, unit)
-        if weight is None or not 20 <= weight <= 400:
+        if weight is None or not 20 <= logic.convert_weight(weight, unit, "kg") <= 400:
             return logic.speech("bad_weight", lang)
         day = str(dt_util.now().date())
         await runtime.async_mutate_state(
