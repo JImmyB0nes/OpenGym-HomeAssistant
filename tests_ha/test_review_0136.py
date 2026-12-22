@@ -12,9 +12,6 @@ from pytest_homeassistant_custom_component.common import (
     mock_restore_cache_with_extra_data,
 )
 
-from custom_components.opengym import device_trigger
-from custom_components.opengym.api import OpenGymUnauthorizedError
-from custom_components.opengym.intent import async_setup_intents
 from test_fixes_0131 import _number_extra
 from test_smoke import H, URL, WEBHOOK_ID, _entry, _mock_all, _setup, _state
 
@@ -46,6 +43,8 @@ async def test_odd_routine_and_weight_data(hass: HomeAssistant, aioclient_mock) 
 
 @LINGER
 async def test_member_devices_offer_no_triggers(hass: HomeAssistant, aioclient_mock) -> None:
+    from custom_components.opengym import device_trigger
+
     entry = await _setup(hass, aioclient_mock, trainer=True)
     reg = dr.async_get(hass)
     own = reg.async_get_device(identifiers={("opengym", entry.entry_id)})
@@ -62,6 +61,7 @@ async def test_member_devices_offer_no_triggers(hass: HomeAssistant, aioclient_m
 @LINGER
 async def test_session_expiring_while_the_coach_thinks(hass: HomeAssistant, aioclient_mock, monkeypatch) -> None:
     import custom_components.opengym.coordinator as coord_mod
+    from custom_components.opengym.api import OpenGymUnauthorizedError
 
     monkeypatch.setattr(coord_mod, "COACH_POLL_SECONDS", 0)
     entry = await _setup(hass, aioclient_mock)
@@ -118,6 +118,8 @@ async def test_restored_weekly_goal_reaches_the_sensor(hass: HomeAssistant, aioc
 
 @LINGER
 async def test_pounds_above_400(hass: HomeAssistant, aioclient_mock) -> None:
+    from custom_components.opengym.intent import async_setup_intents
+
     doc = {**_state(), "unit": "lb"}
     aioclient_mock.get(f"{URL}/api/data", headers=H, json={"state": doc, "rev": 7})
     aioclient_mock.put(f"{URL}/api/data", headers=H, json={"rev": 8})
