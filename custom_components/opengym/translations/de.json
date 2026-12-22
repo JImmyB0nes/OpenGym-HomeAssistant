@@ -41,7 +41,8 @@
     "abort": {
       "already_configured": "Diese Instanz ist bereits eingerichtet.",
       "reauth_successful": "Neuer Token erfolgreich geholt.",
-      "reconfigure_successful": "Die openGym-Adresse wurde aktualisiert."
+      "reconfigure_successful": "Die openGym-Adresse wurde aktualisiert.",
+      "wrong_account": "Dieser Code gehört zu einem anderen openGym-Profil. Hol den Pairing-Code aus dem ursprünglich gekoppelten Profil oder richte das andere Profil als eigene Integration ein."
     }
   },
   "options": {

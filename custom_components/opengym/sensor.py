@@ -520,7 +520,8 @@ class MuscleWeeklySetsSensor(_Base):
             return {}
         today = dt_util.now().date()
         last = state.week_sets(today, -1)
-        target = state.muscle_targets().get(self._muscle)
+        targets = state.muscle_targets()
+        target = next((targets[s] for s in self._slugs if s in targets), None)
         return {
             "week_start": state.week_start(today).isoformat(),
             "last_week": round(sum(last.get(s, 0) for s in self._slugs), 1),
