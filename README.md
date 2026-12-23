@@ -1,35 +1,44 @@
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JImmyB0nes/OpenGym-HomeAssistant/main/docs/brand/banner-narrow-dark.svg">
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/JImmyB0nes/OpenGym-HomeAssistant/main/docs/brand/banner-narrow-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JImmyB0nes/OpenGym-HomeAssistant/main/docs/brand/banner-dark.svg">
+    <img src="https://raw.githubusercontent.com/JImmyB0nes/OpenGym-HomeAssistant/main/docs/brand/banner-light.svg" alt="openGym for Home Assistant. Your training in the smart home: workouts, records, muscle balance and plan." width="100%">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="https://github.com/JImmyB0nes/OpenGym-HomeAssistant/releases/latest"><img src="https://img.shields.io/github/v/release/JImmyB0nes/OpenGym-HomeAssistant?style=flat-square&labelColor=2b2e36&color=ff6a33&label=release" alt="Latest release"></a>
+  <a href="https://github.com/JImmyB0nes/OpenGym-HomeAssistant/releases"><img src="https://img.shields.io/github/downloads/JImmyB0nes/OpenGym-HomeAssistant/total?style=flat-square&labelColor=2b2e36&color=ff6a33&label=downloads" alt="Release downloads"></a>
+  <a href="https://www.home-assistant.io/"><img src="https://img.shields.io/badge/Home%20Assistant-2024.11%2B-ff6a33?style=flat-square&labelColor=2b2e36&logo=homeassistant&logoColor=white" alt="Home Assistant: 2024.11+"></a>
+  <a href="https://hacs.xyz/"><img src="https://img.shields.io/badge/HACS-default-ff6a33?style=flat-square&labelColor=2b2e36" alt="HACS: default"></a>
+  <a href="https://github.com/JImmyB0nes/OpenGym-HomeAssistant/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JImmyB0nes/OpenGym-HomeAssistant/ci.yml?branch=main&style=flat-square&labelColor=2b2e36&label=CI" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ff6a33?style=flat-square&labelColor=2b2e36" alt="license: MIT"></a>
+  <a href="https://git.jimmybones.de/jimmybones/OpenGym-HomeAssistant"><img src="https://img.shields.io/badge/mirror-Forgejo-ff6a33?style=flat-square&labelColor=2b2e36&logo=forgejo&logoColor=white" alt="mirror: Forgejo"></a>
+  <img src="https://komarev.com/ghpvc/?username=JImmyB0nes&repo=OpenGym-HomeAssistant&label=views&color=ff6a33&style=flat-square" alt="README views">
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#installation--setup">Installation</a> ·
+  <a href="#dashboard-cards">Cards</a> ·
+  <a href="#voice-control-assist">Voice</a> ·
+  <a href="#goals--weekly-report">Goals</a> ·
+  <a href="#ai-assistants">AI</a> ·
+  <a href="#long-term-statistics">Statistics</a> ·
+  <a href="#entities--services">Entities</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
+  <a href="#faq">FAQ</a>
+</p>
+
 <div align="center">
-
-<img src="https://raw.githubusercontent.com/JImmyB0nes/OpenGym-HomeAssistant/main/brand/logo.png" alt="openGym Logo" width="150" />
-
-# openGym for Home Assistant
-
-**Your training in the smart home.** Workouts, personal records, muscle balance and training plan — straight from your self-hosted [openGym](https://github.com/DuarteSantos8/openGym) instance into Home Assistant.
-
-[![Release](https://img.shields.io/github/v/release/JImmyB0nes/OpenGym-HomeAssistant?label=Release&color=a3e635)](https://github.com/JImmyB0nes/OpenGym-HomeAssistant/releases/latest)
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-%E2%89%A5%202024.11-18bcf2?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
-[![HACS](https://img.shields.io/badge/HACS-Store-41bdf5?logo=homeassistantcommunitystore&logoColor=white)](https://hacs.xyz/)
-[![CI](https://img.shields.io/github/actions/workflow/status/JImmyB0nes/OpenGym-HomeAssistant/ci.yml?branch=main&label=CI)](https://github.com/JImmyB0nes/OpenGym-HomeAssistant/actions/workflows/ci.yml)
-[![release downloads](https://img.shields.io/github/downloads/JImmyB0nes/OpenGym-HomeAssistant/total?label=release%20downloads&labelColor=555&color=%2384b91e)](https://github.com/JImmyB0nes/OpenGym-HomeAssistant/releases)
-[![License](https://img.shields.io/github/license/JImmyB0nes/OpenGym-HomeAssistant?label=License)](LICENSE)
-[![README views](https://komarev.com/ghpvc/?username=JImmyB0nes&repo=OpenGym-HomeAssistant&label=README%20views&color=007ec6)](https://github.com/JImmyB0nes/OpenGym-HomeAssistant)
-[![Forgejo mirror](https://img.shields.io/badge/Forgejo%20mirror-2c8794?logo=gitea&logoColor=white)](https://git.jimmybones.de/jimmybones/OpenGym-HomeAssistant)
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=JImmyB0nes&repository=OpenGym-HomeAssistant&category=integration)
 [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=opengym)
 
-<a href="#-quick-start">Quick start</a> ·
-<a href="#-installation--setup">Installation</a> ·
-<a href="#-dashboard-cards">Cards</a> ·
-<a href="#%EF%B8%8F-voice-control-assist">Voice</a> ·
-<a href="#goals">Goals</a> ·
-<a href="#ai-assistants">AI</a> ·
-<a href="#-long-term-statistics">Statistics</a> ·
-<a href="#-entities--services">Entities</a> ·
-<a href="#-troubleshooting">Troubleshooting</a> ·
-<a href="#-faq">FAQ</a>
-
 </div>
+
+Workouts, personal records, muscle balance and training plan, straight from your self-hosted [openGym](https://github.com/DuarteSantos8/openGym) instance into Home Assistant.
 
 <table>
   <tr>
@@ -38,33 +47,33 @@
   </tr>
 </table>
 
-## ✨ Highlights
+## Highlights
 
 | | |
 |:---|:---|
 | **📊 See it** | |
-| 🧬 **Dashboard cards** | Muscle balance on openGym's body map, training week, next workout and progress (1RM trend, weight vs. goal, records) — bundled, no extra resource. |
-| 🏋️ **Sensors for everything** | Workouts, volume, streaks, records, 1RM, weight & goal, fatigue and weekly sets for 14 muscle groups (catalog of 5,600+ exercises, German/English names). |
-| 📈 **Full history** | Body weight, volume and 1RM per exercise in the long-term statistics — back to your first workout, not just since installing. |
+| **Dashboard cards** | Muscle balance on openGym's body map, training week, next workout and progress (1RM trend, weight vs. goal, records) — bundled, no extra resource. |
+| **Sensors for everything** | Workouts, volume, streaks, records, 1RM, weight & goal, fatigue and weekly sets for 14 muscle groups (catalog of 5,600+ exercises, German/English names). |
+| **Full history** | Body weight, volume and 1RM per exercise in the long-term statistics — back to your first workout, not just since installing. |
 | **🤖 Ask it** | |
-| 🗣️ **Voice** | *"When is my next workout?"*, *"Log 80.4 kilos"*, *"What should I train today?"*, *"How was my week?"* — German and English, set up automatically. |
-| 🤖 **AI assistants** | Pick *openGym* in your AI conversation agent and ask anything: *"How did my deadlift develop since summer?"* |
-| 🧑‍🏫 **Coach** | Ask questions, get workout debriefs (optionally after every session), accept proposals *(instances with the Coach)*. |
+| **Voice** | *"When is my next workout?"*, *"Log 80.4 kilos"*, *"What should I train today?"*, *"How was my week?"* — German and English, set up automatically. |
+| **AI assistants** | Pick *openGym* in your AI conversation agent and ask anything: *"How did my deadlift develop since summer?"* |
+| **Coach** | Ask questions, get workout debriefs (optionally after every session), accept proposals *(instances with the Coach)*. |
 | **⚡ Automate it** | |
-| ⚡ **Real time** | Signed webhooks for workout finished, new record and weigh-in — as event entities, events, logbook lines and device triggers. |
-| 🏋️‍♀️ **Gym presence** | *Training now*, session duration and started/ended events — for music, lights or "do not disturb". |
-| 🎯 **Goals & weekly report** | Goal weight and weekly workout goal right in HA, plus a ready-made weekly report for a Sunday push. |
-| 💡 **What to train today** | Fresh muscle groups that are behind their weekly target, plus the routine that fits. |
-| 🗓️ **Plan control** | Plan and history as calendars; pick today's routine, set a rest day, move a workout — written back conflict-safely. |
-| ⏱️ **During training** | Rest-timer pushes to your devices, live progress, heart rate and zone from your watch. |
+| **Real time** | Signed webhooks for workout finished, new record and weigh-in — as event entities, events, logbook lines and device triggers. |
+| **Gym presence** | *Training now*, session duration and started/ended events — for music, lights or "do not disturb". |
+| **Goals & weekly report** | Goal weight and weekly workout goal right in HA, plus a ready-made weekly report for a Sunday push. |
+| **What to train today** | Fresh muscle groups that are behind their weekly target, plus the routine that fits. |
+| **Plan control** | Plan and history as calendars; pick today's routine, set a rest day, move a workout — written back conflict-safely. |
+| **During training** | Rest-timer pushes to your devices, live progress, heart rate and zone from your watch. |
 | **🔐 Rely on it** | |
-| 👥 **Comparison & trainer view** | Where you stand among everyone who shares; for trainers, one device per member with an *inactive* flag. |
-| 🌍 **Your language, safe by design** | Names in your language with stable English IDs; pairing code instead of passwords, signed webhooks, repair hints — tested against a real Home Assistant in CI. |
+| **Comparison & trainer view** | Where you stand among everyone who shares; for trainers, one device per member with an *inactive* flag. |
+| **Your language, safe by design** | Names in your language with stable English IDs; pairing code instead of passwords, signed webhooks, repair hints — tested against a real Home Assistant in CI. |
 
 > [!TIP]
 > **New in 0.13:** goal weight and weekly workout goal, a weekly report (service and voice), gym presence with *Training now* and session events, openGym tools for AI assistants, the comparison with others and the trainer view. Nothing to migrate. All changes per version: [releases](https://github.com/JImmyB0nes/OpenGym-HomeAssistant/releases).
 
-## 🚀 Quick start
+## Quick start
 
 Setup takes about ten minutes. TL;DR:
 
@@ -99,7 +108,7 @@ The rest of this guide explains every step in detail — with example addresses 
 | Home Assistant in the home network | `http://192.168.123.20:8123` |
 | Home Assistant public (optional) | `https://ha.example.com` |
 
-## 🛠️ Installation & Setup
+## Installation & Setup
 
 ### 1. Prerequisites
 
@@ -293,7 +302,7 @@ The integration ships four cards (`custom:opengym-muscle-card`, `custom:opengym-
   Alternatively in the UI under **Settings → Dashboards → ⋮ → Resources → Add resource**, with URL `/opengym/opengym-muscle-card.js` and type *JavaScript module*. This menu item only appears in advanced mode.
 - **After an update:** the card reports itself if the browser still has the old version in cache. Then hard-reload the page (Ctrl+F5). In the companion app, reset the frontend cache: **Settings → Companion App → Troubleshooting** (Android) or **Debugging** (iOS) **→ Reset frontend cache**.
 
-## 🧬 Dashboard cards
+## Dashboard cards
 
 Four cards come with the integration. They follow the HA theme (light/dark) and the HA language (de/en) and have a visual editor.
 
@@ -388,7 +397,7 @@ accent: "#a3e635"
 
 The data source is `sensor.opengym_muscle_balance`, `sensor.opengym_next_session` or (progress card) the integration's WebSocket API. All values are in their attributes and can also be used in your own cards, templates or automations.
 
-## 🗣️ Voice control (Assist)
+## Voice control (Assist)
 
 Talk to openGym through Home Assistant's built-in voice assistant — on your phone, a smart speaker or the Assist dialog. German and English work out of the box:
 
@@ -421,7 +430,7 @@ The Coach needs a few seconds to think. If it takes longer than about 25 seconds
 
 </details>
 
-## 📈 Long-term statistics
+## Long-term statistics
 
 Sensors only start recording the day you install an integration. openGym already knows everything since your first workout — so after each change the integration imports that history into Home Assistant's long-term statistics:
 
@@ -447,7 +456,7 @@ Re-importing is idempotent, so nothing is duplicated. Switch it off in the integ
 
 <a id="what-to-train-today"></a>
 
-## 💡 What to train today
+## What to train today
 
 `sensor.opengym_training_recommendation` reads openGym's recovery model every time your data changes:
 
@@ -473,7 +482,7 @@ automation:
 
 <a id="coach"></a>
 
-## 🧑‍🏫 Coach
+## Coach
 
 If your openGym instance runs the Coach, Home Assistant can talk to it:
 
@@ -512,7 +521,7 @@ automation:
 
 <a id="goals"></a>
 
-## 🎯 Goals & weekly report
+## Goals & weekly report
 
 | | |
 |---|---|
@@ -542,7 +551,7 @@ automation:
 
 <a id="gym-presence"></a>
 
-## 🏋️‍♀️ Gym presence
+## Gym presence
 
 While a session runs, Home Assistant knows it:
 
@@ -567,7 +576,7 @@ automation:
 
 <a id="ai-assistants"></a>
 
-## 🤖 AI assistants
+## AI assistants
 
 Using an AI conversation agent (OpenAI, Anthropic, Google, Ollama, …)? In its options under **Control Home Assistant**, tick **openGym** (you can keep *Assist* ticked too). The model can then look things up on its own — read-only, it never changes anything in openGym:
 
@@ -584,7 +593,7 @@ Questions like *"How did my deadlift develop since summer?"*, *"Which muscles di
 
 <a id="comparison"></a>
 
-## 👥 Comparison & trainer view
+## Comparison & trainer view
 
 **Comparison** *(Coach instances)* — `sensor.opengym_comparison`: the share of everyone on the instance who shares whom you are stronger than (averaged over the exercises), plus sessions per week against the median and per-exercise medians as attributes. openGym only computes it when the admin switched the comparison on, you share your own numbers and at least three people do; otherwise the attribute `reason` says which (`off`, `not_sharing`, `too_few`).
 
@@ -601,14 +610,14 @@ Questions like *"How did my deadlift develop since summer?"*, *"Which muscles di
 
 Each value only appears where the member shares that category with you; new members show up without a restart. For accounts that are not trainers, nothing is created and the trainer list is not asked again.
 
-## 📖 Logbook
+## Logbook
 
 No automation needed: every finished workout, personal record and weigh-in lands in Home Assistant's **logbook** as a readable line, e.g.
 
 > *openGym finished Push (12,400 kg volume, 18 sets, 54 min)*
 > *openGym set a new personal record: Bench press 100 kg × 3*
 
-## 📋 Entities & Services
+## Entities & Services
 
 Entity **names** follow Home Assistant's language (German or English). Entity **IDs** are always built from the English names and the device name *openGym* — in every language — so the IDs below, the cards' defaults and your automations stay valid. If you renamed the integration entry, the prefix changes. Existing entities keep their IDs on updates.
 
@@ -845,7 +854,7 @@ automation:
 
 </details>
 
-## 🩺 Troubleshooting
+## Troubleshooting
 
 **Can't connect or pair?**
 
@@ -929,7 +938,7 @@ openGym only exposes live presence to admins. Pair with an admin account.
 The recorder is not running, the option is off, or there was no full fetch since the update. Enable the option, then reload the integration once — the import runs after every full fetch.
 </details>
 
-## ❓ FAQ
+## FAQ
 
 <details>
 <summary><b>Do I need webhooks?</b></summary>
@@ -982,7 +991,7 @@ Via the integration's **options**: polling interval (default 15 min), fast check
 - openGym delivers via **HTTPS** only, or `http://` into the LAN if `INTEGRATIONS_ALLOW_LAN=1` is set. Deliveries come "at least once"; retries of the same delivery (same `event_id`) are recognised and fire only once.
 </details>
 
-## 🧑‍💻 Development
+## Development
 
 ```bash
 # pure logic + conformity checks (no Home Assistant needed)
@@ -995,8 +1004,14 @@ pytest tests_ha -q
 
 CI runs both suites plus *hassfest* and the HACS validation on every pull request. The cards are one dependency-free ES module (`custom_components/opengym/frontend/opengym-muscle-card.js`); bump `CARD_VERSION` there together with the manifest version.
 
-## 🙏 Credits & License
+## Credits & License
 
 - **[openGym](https://github.com/DuarteSantos8/openGym)** by DuarteSantos8 (AGPL-3.0). Logo, body-map geometry and exercise catalog come from the openGym project; details and licenses in [NOTICE.md](NOTICE.md).
 - Body map based on [MuscleMap](https://github.com/melihcolpan/MuscleMap) (MIT).
 - This integration: **[MIT](LICENSE)**. Not an official openGym or Home Assistant project.
+
+---
+
+<p align="center">
+  <sub><a href="https://jimmybones.de">jimmybones.de</a> · <a href="https://github.com/JImmyB0nes">More projects by JImmyB0nes</a></sub>
+</p>
